@@ -37,6 +37,13 @@ RESEARCH_CIRCUIT_CORE = {
     "akouo-contract": "0.13.1", "sonicfield-listening-stack": "0.8.0",
 }
 RESEARCH_CIRCUIT_FULL = {**RESEARCH_CIRCUIT_CORE, "germ": "0.8.1"}
+# The v5 cohort: Oída 0.19.0 (audio decisions, Covenant Gate 1, routing boundary, MOSS residency),
+# Akousma 0.11.1, Akousmata 0.10.2, AKOÚŌ contract 0.13.2, and installer 0.9.0.
+RESEARCH_COVENANT_CORE = {
+    "sonicfield-oida": "0.19.0", "akousma": "0.11.1", "akousmata": "0.10.2",
+    "akouo-contract": "0.13.2", "sonicfield-listening-stack": "0.9.0",
+}
+RESEARCH_COVENANT_FULL = {**RESEARCH_COVENANT_CORE, "germ": "0.8.1"}
 PROFILES = {"listening-stack-core/v1": CORE, "listening-stack-full/v1": FULL,
             "listening-md-core/v1": LISTENING_MD_CORE,
             "listening-research-core/v1": RESEARCH_CORE,
@@ -46,7 +53,9 @@ PROFILES = {"listening-stack-core/v1": CORE, "listening-stack-full/v1": FULL,
             "listening-research-core/v3": RESEARCH_REPAIRED_CORE,
             "listening-research-full/v3": RESEARCH_REPAIRED_FULL,
             "listening-research-core/v4": RESEARCH_CIRCUIT_CORE,
-            "listening-research-full/v4": RESEARCH_CIRCUIT_FULL}
+            "listening-research-full/v4": RESEARCH_CIRCUIT_FULL,
+            "listening-research-core/v5": RESEARCH_COVENANT_CORE,
+            "listening-research-full/v5": RESEARCH_COVENANT_FULL}
 APPLICATIONS = frozenset(FULL)
 
 

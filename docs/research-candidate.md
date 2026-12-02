@@ -7,12 +7,13 @@ The versioned research selections are:
 | `/v1` | 0.13.2 | 0.6.1 | Historical unpublished P7/P8 candidate bytes |
 | `/v2` | 0.14.0 | 0.7.0 | October release identities; exact manifest still required |
 | `/v3` | 0.14.1 | 0.7.1 | Audit repair candidates; unpublished, never released |
-| `/v4` | 0.16.0 | 0.8.0 | The circuit cohort; unpublished, selected for current owner CI |
+| `/v4` | 0.16.0 | 0.8.0 | The circuit cohort; preserved historical selection |
+| `/v5` | 0.19.0 | 0.9.0 | Audio decisions, Covenant Gate 1, routing boundary, and MOSS residency; selected for current owner CI |
 
 Both `listening-research-core` and `listening-research-full` use these suffixes.
-`/v4` selects Oída 0.16.0, Akousma 0.11.0, Akousmata 0.10.1, AKOÚŌ 0.13.1 and installer
-0.8.0; full adds GERM 0.8.1. It carries what a listening circuit needs: a held live
-window, the circuit and run-memory records, the router's rules and Akousmata's runs.
+`/v5` selects Oída 0.19.0, Akousma 0.11.1, Akousmata 0.10.2, AKOÚŌ 0.13.2 and installer
+0.9.0; full adds GERM 0.8.1. `/v4` (Oída 0.16.0, Akousma 0.11.0, Akousmata 0.10.1,
+AKOÚŌ 0.13.1, installer 0.8.0) and earlier selections remain preserved.
 The repair profiles preserve the earlier selections and require new wheel hashes.
 Research CI installs the repaired owner wheel and requires zero skipped cohort tests.
 Preparing or verifying a candidate does not publish or activate it.
@@ -27,7 +28,7 @@ immutable release identities and its own qualification.
 
 The published managed bootstrap, historical core/full and inscription profiles
 retain their selections. This does not upgrade an existing installation or
-select a new default. Khipu remains a separately packaged private consumer.
+select a new default. Khipu remains a separately packaged consumer.
 
 Use the existing candidate commands with a complete, reviewed offline bundle:
 

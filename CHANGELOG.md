@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0 — 2026-12-02
+
+- Research v5 cohort: Oída 0.19.0 (audio decisions, Covenant Gate 1, routing
+  boundary hardening, and MOSS residency), Akousma 0.11.1, Akousmata 0.10.2,
+  AKOÚŌ contract 0.13.2, and installer 0.9.0; full adds GERM 0.8.1. Earlier
+  selections (`v1`–`v4`) are preserved.
+- Pin the four released owner wheels with their committed source identities and
+  exact checksums; retain the 0.16.0 (`v4`), 0.14.1, and 0.13.2 fixture
+  manifests and wheels separately.
+
 ## 0.8.0 — 2026-11-14
 
 - Research v4, the circuit cohort: Oída 0.16.0 (a window lease that lets the
