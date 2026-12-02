@@ -19,7 +19,7 @@ Earworm, and Akousmata remain independent repositories with their own histories,
 licenses, and releases. The assistant does not duplicate their application
 code.
 
-Current installer release: `0.8.0` (GitHub, 14 November 2026, with its executable). The executable
+Current installer release: `0.9.0` (GitHub, 2 December 2026, with its executable). The executable
 before it was `0.4.1`; `0.5.0` to `0.7.0` are tagged sources whose executables were not published.
 Its default profiles install the tested set listed under
 [What the Assistant Can Install](#what-the-assistant-can-install). The owners' current versions

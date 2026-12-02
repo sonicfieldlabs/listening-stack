@@ -1,60 +1,48 @@
 {
-  "purpose": "Owner integration fixtures for the listening-research-core/v4 circuit cohort; historical selections and the public bootstrap remain separate.",
+  "purpose": "Owner integration fixtures for the listening-research-core/v5 cohort; historical selections and the public bootstrap remain separate.",
   "wheels": [
     {
       "distribution": "akouo-contract",
-      "version": "0.13.1",
-      "sha256": "5e871a53952beae7469f15fe5f0911653cbbf352aaf7683db96020dc33573c38",
+      "version": "0.13.2",
+      "sha256": "b1b8861abbb2a0582276f389423e2262edfa296102db9715570733a2c665b872",
       "source_repository": "akouo",
-      "base_commit": "387c9f6decf8cc135b7df638ab7fca96a3a7353d",
+      "base_commit": "836ac98dc63147977a1d3937846a376407e2ce3e",
       "build_state": "Built from the committed source at base_commit (clean worktree); registry publication remains separate.",
-      "source_changes_sha256": "c2e8af8c29557402ec0be7e029d41c18dcba8f7dbd9939d04cb70537058c66ac",
-      "source_changes_basis": "SHA256 of compact sorted JSON mapping explicit source-distribution input paths to file SHA256; excludes generated PKG-INFO.",
       "published": false,
-      "file": "akouo_contract-0.13.1-py3-none-any.whl",
-      "builder": "hatchling==1.32.4"
+      "file": "akouo_contract-0.13.2-py3-none-any.whl"
     },
     {
       "distribution": "akousma",
-      "version": "0.11.0",
-      "sha256": "3f5e086d285ac36bf80be506d85756f7934d76357cd77822e114dccf6a0e87ca",
+      "version": "0.11.1",
+      "sha256": "95316708691bbde33b2a33a35cf92ce5c883f986b155c02e4f03b076dfca7174",
       "source_repository": "earworm",
-      "base_commit": "8f0b025bb766dd6e0bcb305a38731b50c817607a",
+      "base_commit": "51a7f9176f77b831b1badf34c6e5c8c6360b627c",
       "build_state": "Built from the committed source at base_commit (clean worktree); registry publication remains separate.",
-      "source_changes_sha256": "055df0948ee9e759322deffbd970567029aff5688c8a3a5d90cf3479525568e1",
-      "source_changes_basis": "SHA256 of compact sorted JSON mapping explicit source-distribution input paths to file SHA256; excludes generated PKG-INFO.",
       "published": false,
-      "file": "akousma-0.11.0-py3-none-any.whl",
-      "builder": "hatchling==1.32.4"
+      "file": "akousma-0.11.1-py3-none-any.whl"
     },
     {
       "distribution": "akousmata",
-      "version": "0.10.1",
-      "sha256": "b083cafcda2b9d4576a84c60b5b5ee268948dfffd131e9d13c6084d07be7fbb6",
+      "version": "0.10.2",
+      "sha256": "9cb1cd274294199d6c400eda844f92aee0459cc93a22961cd76eac04c2c832f5",
       "source_repository": "akousmata",
-      "base_commit": "e4e05317c143fce49a499db409dcf465313f28c1",
-      "build_state": "Built from the committed source at base_commit (clean checkout); unpublished candidate, registry publication remains separate.",
-      "source_changes_sha256": "86a86b06154c72f0fa58df0b5fcdd6ef0934fe1fd4c8436e23f019b1932c394b",
-      "source_changes_basis": "SHA256 of compact sorted JSON mapping explicit source-distribution input paths to file SHA256; excludes generated PKG-INFO.",
+      "base_commit": "ed5bf14c5fed22994479f898e7bc29b40857780a",
+      "build_state": "Built from the committed source at base_commit (clean worktree); registry publication remains separate.",
       "published": false,
-      "file": "akousmata-0.10.1-py3-none-any.whl",
-      "builder": "hatchling==1.33.0"
+      "file": "akousmata-0.10.2-py3-none-any.whl"
     },
     {
       "distribution": "sonicfield-oida",
-      "version": "0.16.0",
-      "sha256": "426d920bb241051bb68e775950962041832c33bf7c7fa16dfb63db877161d795",
+      "version": "0.19.0",
+      "sha256": "e01c9f23d0577d921aba1fab29a926f453f35c3f2edfb35c0b52495e6a6076e7",
       "source_repository": "oida",
-      "base_commit": "80a0eeec390bd2a40a30d6a39167427cf7826208",
-      "build_state": "Built from the committed source at base_commit (clean checkout); unpublished candidate, registry publication remains separate.",
-      "source_changes_sha256": "d2db54e8a6ff3389ae1b5c7311e18cec416fdf4538d7b0adc209d1a2c32c691c",
-      "source_changes_basis": "SHA256 of compact sorted JSON mapping explicit source-distribution input paths to file SHA256; excludes generated PKG-INFO.",
+      "base_commit": "ca19f66f490f4b9ca1593d22c42b99ddb86b4c35",
+      "build_state": "Built from the committed source at base_commit (clean worktree); registry publication remains separate.",
       "published": false,
-      "file": "sonicfield_oida-0.16.0-py3-none-any.whl",
-      "builder": "hatchling==1.33.0"
+      "file": "sonicfield_oida-0.19.0-py3-none-any.whl"
     }
   ],
-  "compatibility_basis": "listening-research-core/v4",
-  "oida_metadata_review": "Oida 0.16.0 candidate (window lease, pass limits, operator-named corpora). The 0.14.1 and 0.13.2 fixture manifests are retained separately.",
-  "metadata_review": "Prepared 14 November 2026; exact wheel bytes and source inputs identify this unpublished candidate."
+  "compatibility_basis": "listening-research-core/v5",
+  "oida_metadata_review": "Oída 0.19.0 (audio decisions, Covenant Gate 1, routing boundary hardening, MOSS residency). The 0.16.0, 0.14.1, and 0.13.2 fixture manifests are retained separately.",
+  "metadata_review": "Prepared 2 December 2026; exact wheel bytes and committed source identities identify this cohort."
 }
