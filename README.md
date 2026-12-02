@@ -19,12 +19,12 @@ Earworm, and Akousmata remain independent repositories with their own histories,
 licenses, and releases. The assistant does not duplicate their application
 code.
 
-Current installer release: `0.9.0` (GitHub, 2 December 2026, with its executable). The executable
-before it was `0.4.1`; `0.5.0` to `0.7.0` are tagged sources whose executables were not published.
-Its default profiles install the tested set listed under
-[What the Assistant Can Install](#what-the-assistant-can-install). The owners' current versions
-are selected only by the opt-in candidates described below, which install from a reviewed offline
-bundle that is not published; the bootstrap command alone does not install them.
+Current installer release: `0.9.0` (see [CHANGELOG.md](CHANGELOG.md) for release
+history). Its default profiles install the tested set listed under
+[What the Assistant Can Install](#what-the-assistant-can-install). The owners'
+current versions are selected only by the opt-in candidates described below,
+which install from a reviewed offline bundle that is not published; the
+bootstrap command alone does not install them.
 
 The opt-in [LISTENING.md candidate](docs/listening-md-candidate.md) adds primary
 text/data inputs and completed textual works through a separately verified
@@ -35,10 +35,6 @@ The separate [research candidate](docs/research-candidate.md) packages public
 Sonic Field context, explicitly selected local passages and bounded return
 recipes. Its core/full profiles require exact unpublished wheel manifests and
 report installed declarations without reading sources or activating owners.
-
-The revised local package selection, including the repaired readers, is recorded
-in [the Phase 17 cohort record](docs/listening-md-phase17.md). Published installer
-selections have their own release history.
 
 ## Quick Start
 

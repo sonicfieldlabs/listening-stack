@@ -9,8 +9,7 @@ The real connected `planner-central-02` run produced a complete local decision,
 correct record/model joins, resolvable citations, and durable restart/replay.
 Those technical checks remain valid. They do not validate the prose's truth.
 
-Private source receipt:
-`/Volumes/x/dev/sfl/qualification-20260916/planner-central-02/central-connected/central-owner-decision.json`
+Private source receipt: retained off-repo (not distributed in this repository).
 
 SHA-256: `661c7bf0375ed6390b2b127d48eb1135a20be56777f4febcf945160af8360962`.
 
