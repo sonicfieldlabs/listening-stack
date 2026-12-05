@@ -20,6 +20,7 @@ from . import __version__
 from .catalog import (
     ACCOUNTABLE_LISTENING_CONTRACTS,
     ALL_REPOSITORIES,
+    KHIPU_CONTRACTS,
     MEMORY_ACCOUNT_CAPABILITIES,
     MODELS,
     REPOSITORIES,
@@ -32,7 +33,7 @@ from .catalog import (
 from .installer import _normalise_git_url, environment_path, load_state, state_path
 from .runtime import status as runtime_status
 from .system import executable, is_apple_silicon, total_ram_gb
-from .verification import core_probe_command, germ_probe_command
+from .verification import core_probe_command, germ_probe_command, khipu_probe_command
 
 
 @dataclass
@@ -65,7 +66,7 @@ def run_doctor(root: Path) -> Dict[str, object]:
     checks.append(
         Check(
             "python",
-            "pass" if sys.version_info >= (3, 9) else "fail",
+            "pass" if sys.version_info >= (3, 11) else "fail",
             platform.python_version(),
         )
     )
@@ -140,6 +141,8 @@ def run_doctor(root: Path) -> Dict[str, object]:
         )
     if profile_includes(component, "germ"):
         checks.append(_check_germ_interoperability(state))
+    if profile_includes(component, "khipu"):
+        checks.append(_check_khipu_contracts_state(state))
 
     raw_models = state.get("models", [])
     model_keys = (
@@ -241,6 +244,8 @@ def run_doctor(root: Path) -> Dict[str, object]:
     environment = state.get("environment", {})
     if profile_includes(component, "oida"):
         checks.append(_check_core_environment(root, environment))
+    if profile_includes(component, "khipu") and isinstance(environment, dict):
+        checks.append(_check_khipu_environment(root, environment))
     shared_store = (
         str(environment.get("AKOUSMATA_PATH", ""))
         if isinstance(environment, dict)
@@ -306,6 +311,12 @@ def run_doctor(root: Path) -> Dict[str, object]:
                 checks.extend(
                     _check_oida_accountability_contracts(str(info.get("url") or ""))
                 )
+    if profile_includes(component, "khipu") and isinstance(environment, dict):
+        host = str(environment.get("KHIPU_HOST") or "127.0.0.1")
+        port = str(environment.get("KHIPU_PORT") or "5288")
+        khipu_check = _check_khipu_runtime_contract("http://%s:%s" % (host, port))
+        if khipu_check is not None:
+            checks.append(khipu_check)
     return _result(checks, running)
 
 
@@ -684,6 +695,81 @@ def _result(checks: List[Check], running: Mapping[str, object]) -> Dict[str, obj
         "checks": [asdict(check) for check in checks],
         "runtime": dict(running),
     }
+
+
+def _check_khipu_environment(root: Path, environment: Mapping[str, object]) -> Check:
+    merged = os.environ.copy()
+    merged.update({str(key): str(value) for key, value in environment.items()})
+    try:
+        result = subprocess.run(
+            khipu_probe_command(root),
+            env=merged,
+            text=True,
+            capture_output=True,
+            timeout=20,
+            check=False,
+        )
+        if result.returncode != 0:
+            raise ValueError("installed Khipu environment, cohort, or path verification failed")
+        details = json.loads(result.stdout)
+        if details.get("khipu_version") != REPOSITORIES["khipu"].distribution_version:
+            raise ValueError("incomplete installed Khipu verification")
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        return Check(
+            "environment:khipu",
+            "fail",
+            str(exc),
+            "Rerun the installer with `--component khipu` to restore Khipu's v5 environment.",
+        )
+    return Check(
+        "environment:khipu",
+        "pass",
+        "Pinned Khipu v%s and v5 wheel cohort verified with bounded paths."
+        % REPOSITORIES["khipu"].version,
+    )
+
+
+def _check_khipu_contracts_state(state: Mapping[str, object]) -> Check:
+    matches = state.get("khipu_contracts") == dict(KHIPU_CONTRACTS)
+    return Check(
+        "state:khipu-contracts",
+        "pass" if matches else "warn",
+        "Khipu contract set recorded"
+        if matches
+        else "missing or stale Khipu contract set",
+        "Rerun `listening-stack install --component khipu` to record current Khipu contracts."
+        if not matches
+        else "",
+    )
+
+
+def _check_khipu_runtime_contract(base_url: str) -> Check | None:
+    """Verify a running local Khipu gateway's /runtime.json contract when reachable."""
+    try:
+        payload = _fetch_local_json(base_url, "/runtime.json")
+    except (HTTPError, URLError, TimeoutError, ValueError, OSError):
+        return Check(
+            "gateway:khipu",
+            "info",
+            "not running at %s" % base_url,
+            "Start Khipu from the installed checkout when ready.",
+        )
+    if not isinstance(payload, dict):
+        return Check("contract:khipu-runtime", "fail", "Khipu /runtime.json is not a JSON object")
+    reported = str(payload.get("contract") or "")
+    expected_contract = KHIPU_CONTRACTS["runtime"]
+    if reported and reported != expected_contract:
+        return Check(
+            "contract:khipu-runtime",
+            "fail",
+            "Khipu reports %s instead of %s" % (reported, expected_contract),
+        )
+    version = str(payload.get("version") or "unknown")
+    return Check(
+        "contract:khipu-runtime",
+        "pass",
+        "Khipu runtime reachable at %s (version %s)" % (base_url, version),
+    )
 
 
 def _check_germ_interoperability(state: Mapping[str, object]) -> Check:

@@ -14,6 +14,7 @@ from .catalog import (
     ACCOUNTABLE_LISTENING_CONTRACTS,
     GERM_INTEROPERABILITY_CONTRACTS,
     GERM_INTEROPERABILITY_REPOSITORIES,
+    KHIPU_CONTRACTS,
     MODELS,
     MODEL_PRESETS,
     REPOSITORIES,
@@ -51,8 +52,8 @@ def build_parser() -> argparse.ArgumentParser:
     install = subparsers.add_parser("install", help="Run the installation assistant.")
     install.add_argument(
         "--component",
-        choices=["core", "full", "germ", "oida"],
-        help="Install profile. `oida` is retained as an alias for `core`.",
+        choices=["core", "full", "germ", "khipu", "oida"],
+        help="Install profile. `khipu` adds Khipu to the core; `oida` is an alias for `core`.",
     )
     model_selection = install.add_mutually_exclusive_group()
     model_selection.add_argument(
@@ -184,6 +185,7 @@ def _install(args: argparse.Namespace) -> None:
             "What would you like to install?",
             [
                 ("core", "Listening core: AKOÚŌ + Earworm + Akousmata + Oída (recommended)"),
+                ("khipu", "Listening core + optional Khipu workspace coordinator"),
                 ("full", "Listening core + optional GERM"),
                 ("germ", "GERM only"),
             ],
@@ -307,6 +309,8 @@ def _install(args: argparse.Namespace) -> None:
         print("  Oída: http://127.0.0.1:8765")
     if profile_includes(component, "germ"):
         print("  GERM: http://127.0.0.1:5178/dashboard")
+    if profile_includes(component, "khipu"):
+        print("  Khipu: http://127.0.0.1:5288")
     print("\nNext steps:")
     print("  listening-stack doctor --root %s" % _shell_path(root))
     if not selection.start_after_install:
@@ -319,7 +323,7 @@ def _install(args: argparse.Namespace) -> None:
 
 
 def _interactive_models(component: str) -> List[str]:
-    if component == "core":
+    if component in {"core", "khipu"}:
         selection = _choose_one(
             "Which Oída models should be downloaded?",
             [
@@ -397,6 +401,7 @@ def _print_plan(
         "  Applications: %s"
         % {
             "core": "Listening core (AKOÚŌ + Earworm + Akousmata + Oída)",
+            "khipu": "Listening core + optional Khipu",
             "full": "Listening core + optional GERM",
             "germ": "GERM only",
         }[component]
@@ -431,6 +436,10 @@ def _print_plan(
             )
         print("  GERM interoperability contracts:")
         for key, contract in GERM_INTEROPERABILITY_CONTRACTS.items():
+            print("    - %s: %s" % (key, contract))
+    if profile_includes(component, "khipu"):
+        print("  Khipu contracts:")
+        for key, contract in KHIPU_CONTRACTS.items():
             print("    - %s: %s" % (key, contract))
     if models:
         print("  Models:")

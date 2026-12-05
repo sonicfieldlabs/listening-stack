@@ -50,19 +50,23 @@ class CatalogTests(unittest.TestCase):
             selected_models(["not-a-model"])
 
     def test_release_compatibility_set_is_immutable(self):
-        self.assertEqual(REPOSITORIES["oida"].version, "0.10.0")
-        self.assertEqual(REPOSITORIES["germ"].version, "0.5.0")
-        self.assertEqual(REPOSITORIES["akouo"].version, "0.9.2")
-        self.assertEqual(REPOSITORIES["earworm"].version, "0.7.0")
-        self.assertEqual(REPOSITORIES["akousmata"].version, "0.7.0")
+        self.assertEqual(REPOSITORIES["oida"].version, "0.19.0")
+        self.assertEqual(REPOSITORIES["germ"].version, "0.8.1")
+        self.assertEqual(REPOSITORIES["akouo"].version, "0.9.3")
+        self.assertEqual(REPOSITORIES["akouo"].distribution_version, "0.13.2")
+        self.assertEqual(REPOSITORIES["earworm"].version, "0.9.1")
+        self.assertEqual(REPOSITORIES["earworm"].distribution_version, "0.11.1")
+        self.assertEqual(REPOSITORIES["akousmata"].version, "0.10.2")
+        self.assertEqual(REPOSITORIES["khipu"].version, "0.15.0")
         self.assertEqual(
             {key: repository.revision for key, repository in REPOSITORIES.items()},
             {
-                "oida": "4f934c7854bceda044f5be22f2567315d4af7ba2",
-                "germ": "2b765983e2e6c89008d4d6f8fba9701876ee4783",
-                "akouo": "d3c0405279ae00e3b6e1ebc46136aefa0889ab7a",
-                "earworm": "c130fa61423517a0cc2ca8071124537978fad825",
-                "akousmata": "838029d80360e04a01149437f30610503fd66794",
+                "oida": "41b50ec54d0ace4f179ea9945bb9e1425577cc8e",
+                "germ": "77ddd6764a09fdb5545a7fa22242ba267463c3a9",
+                "akouo": "f9d2348a463204e2e767936e08d6b4d0796e4547",
+                "earworm": "f9b8f9bc6d2131be8e33b18328918d5cc688e64d",
+                "akousmata": "86ab136550452b7454be20e31bb0f9130e38afe0",
+                "khipu": "4ed18f2978b2c4051a3d49be341a957c592d49f7",
             },
         )
         for repository in REPOSITORIES.values():
@@ -137,6 +141,10 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(source_keys("germ"), ("germ",))
         self.assertEqual(source_keys("oida"), source_keys("core"))
         self.assertIn("oida", source_keys("core"))
+        self.assertNotIn("khipu", source_keys("core"))
+        self.assertIn("khipu", source_keys("khipu"))
+        self.assertIn("oida", source_keys("khipu"))
+        self.assertNotIn("germ", source_keys("khipu"))
         self.assertIn("germ", source_keys("full"))
         with self.assertRaises(ValueError):
             source_keys("unknown")

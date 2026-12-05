@@ -3,7 +3,11 @@ from .catalog import REPOSITORIES, profile_includes
 
 
 OIDA_INTEGRATIONS = {
-    # Oída 0.10.0: matches its integrate parser and adapter implementations.
+    # Oída 0.19.0: matches its integrate parser and adapter implementations.
+    "41b50ec54d0ace4f179ea9945bb9e1425577cc8e": (
+        "hermes", "codex", "claude", "openclaw", "opencode", "pi",
+    ),
+    # Historical Oída 0.10.0 compatibility entry (retained for revision-specific checks).
     "4f934c7854bceda044f5be22f2567315d4af7ba2": (
         "hermes", "codex", "claude", "openclaw", "opencode",
     ),

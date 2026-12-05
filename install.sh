@@ -23,13 +23,13 @@ if ! command -v curl >/dev/null 2>&1; then
   exit 1
 fi
 if ! command -v python3 >/dev/null 2>&1; then
-  echo "Python 3.9 or newer is required to run the Listening Stack assistant." >&2
+  echo "Python 3.11 or newer is required to run the Listening Stack assistant." >&2
   exit 1
 fi
 
-PYTHON_OK="$(python3 -c 'import sys; print(int(sys.version_info >= (3, 9)))')"
+PYTHON_OK="$(python3 -c 'import sys; print(int(sys.version_info >= (3, 11)))')"
 if [ "$PYTHON_OK" != "1" ]; then
-  echo "Python 3.9 or newer is required; found $(python3 --version 2>&1)." >&2
+  echo "Python 3.11 or newer is required; found $(python3 --version 2>&1)." >&2
   exit 1
 fi
 

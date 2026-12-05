@@ -19,9 +19,14 @@ def core_probe_command(root: Path) -> List[str]:
         "akousmata_app": ("akousmata", "akousmata", "akousmata_app"),
     }
     expected = {
-        module: {"distribution": distribution, "version": REPOSITORIES[key].version,
-                 "path": str(root / "src" / key / relative),
-                 "project": str(root / "src" / key / ('packages/py-akousma' if key == 'earworm' else ''))}
+        module: {
+            "distribution": distribution,
+            "version": REPOSITORIES[key].distribution_version,
+            "path": str(root / "src" / key / relative),
+            "project": str(
+                root / "src" / key / ("packages/py-akousma" if key == "earworm" else "")
+            ),
+        }
         for module, (distribution, key, relative) in packages.items()
     }
     script = '''import importlib, importlib.metadata, json, os, sys
@@ -29,6 +34,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 expected = json.loads(sys.argv[1])
 root = Path(sys.argv[2])
+vendor_dir = (root / 'src/oida/vendor').resolve()
 results = {}
 for name, spec in expected.items():
     module = importlib.import_module(name)
@@ -44,7 +50,12 @@ for name, spec in expected.items():
             raise RuntimeError("installed module outside selected environment: " + name)
         direct = json.loads(dist.read_text('direct_url.json') or '{}')
         url = urlsplit(direct.get('url', ''))
-        if url.scheme != 'file' or url.netloc or unquote(url.path) != spec['project']:
+        if url.scheme != 'file' or url.netloc:
+            raise RuntimeError("package was built from an unselected source: " + name)
+        origin_path = Path(unquote(url.path)).resolve()
+        from_project = origin_path == Path(spec['project']).resolve()
+        from_vendor = origin_path.parent == vendor_dir and origin_path.suffix == '.whl'
+        if not (from_project or from_vendor):
             raise RuntimeError("package was built from an unselected source: " + name)
         installation = 'packaged'
     version = dist.version
@@ -67,23 +78,33 @@ if store_root() != root / "data/akousmata":
     raise RuntimeError("navigator resolves a different store")
 print(json.dumps({"modules": results, "store": str(store_root()), "paths_checked": list(paths)}))
 '''
-    return [str(root / "src/oida/.venv/bin/python"), "-I", "-B", "-c", script,
-            json.dumps(expected), str(root)]
+    return [
+        str(root / "src/oida/.venv/bin/python"),
+        "-I",
+        "-B",
+        "-c",
+        script,
+        json.dumps(expected),
+        str(root),
+    ]
 
 
 def germ_probe_command(root: Path) -> List[str]:
     """Verify GERM's selected source, interpreter, dependency and paths without app startup."""
     root = root.resolve()
-    expected = {"germ_version": REPOSITORIES["germ"].version,
-                "akousma_version": REPOSITORIES["earworm"].version,
-                "akousma_revision": REPOSITORIES["earworm"].revision}
+    expected = {
+        "germ_version": REPOSITORIES["germ"].distribution_version,
+        "akousma_versions": sorted({"0.11.0", REPOSITORIES["earworm"].distribution_version}),
+        "akousma_revision": REPOSITORIES["earworm"].revision,
+    }
     script = '''import importlib.metadata, json, os, sys
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 root = Path(sys.argv[1])
 expected = json.loads(sys.argv[2])
 project = root / 'src/germ'
-if project.resolve() != project or sys.version_info[:2] != (3, 12):
-    raise RuntimeError('GERM needs its selected source and Python 3.12 environment')
+if project.resolve() != project or sys.version_info < (3, 12):
+    raise RuntimeError('GERM needs its selected source and Python 3.12+ environment')
 sys.path.insert(0, str(project))
 import server.identity, server.config, akousma
 if Path(server.identity.__file__).resolve().parent != project / 'server':
@@ -95,8 +116,16 @@ site = Path(dist.locate_file('')).resolve()
 if project / '.venv' not in site.parents or Path(akousma.__file__).resolve().parent != site / 'akousma':
     raise RuntimeError('GERM dependency imported outside its environment')
 direct = json.loads(dist.read_text('direct_url.json') or '{}')
-if dist.version != expected['akousma_version'] or direct.get('vcs_info', {}).get('commit_id') != expected['akousma_revision']:
-    raise RuntimeError('GERM Akousma dependency does not match the pinned revision')
+url = urlsplit(direct.get('url', ''))
+from_vcs = direct.get('vcs_info', {}).get('commit_id') == expected['akousma_revision']
+from_vendor = (
+    url.scheme == 'file'
+    and not url.netloc
+    and Path(unquote(url.path)).resolve().parent == (project / 'vendor').resolve()
+    and Path(unquote(url.path)).suffix == '.whl'
+)
+if dist.version not in expected['akousma_versions'] or not (from_vcs or from_vendor):
+    raise RuntimeError('GERM Akousma dependency does not match the pinned revision or reviewed vendor wheel')
 settings = server.config.get_settings()
 for name, relative in {'GERM_OUTPUT_DIR': 'data/germ', 'AKOUSMATA_PATH': 'data/akousmata',
                        'HF_HOME': 'models/huggingface'}.items():
@@ -109,5 +138,72 @@ print(json.dumps({'germ_version': server.identity.__version__, 'python': sys.ver
                   'akousma_version': dist.version, 'akousma_revision': expected['akousma_revision'],
                   'source': str(project), 'output': str(settings.output_root)}))
 '''
-    return [str(root / "src/germ/.venv/bin/python"), "-I", "-B", "-c", script,
-            str(root), json.dumps(expected)]
+    return [
+        str(root / "src/germ/.venv/bin/python"),
+        "-I",
+        "-B",
+        "-c",
+        script,
+        str(root),
+        json.dumps(expected),
+    ]
+
+
+def khipu_probe_command(root: Path) -> List[str]:
+    """Verify Khipu's selected source, v5 wheel cohort, and bounded paths without app startup."""
+    root = root.resolve()
+    expected = {
+        "khipu_version": REPOSITORIES["khipu"].distribution_version,
+        "cohort": {
+            "akousma": REPOSITORIES["earworm"].distribution_version,
+            "akousmata": REPOSITORIES["akousmata"].distribution_version,
+            "akouo-contract": REPOSITORIES["akouo"].distribution_version,
+        },
+    }
+    script = '''import importlib.metadata, json, os, sys
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+root = Path(sys.argv[1])
+expected = json.loads(sys.argv[2])
+project = root / 'src/khipu'
+if project.resolve() != project or sys.version_info < (3, 12):
+    raise RuntimeError('Khipu needs its selected source and Python 3.12+ environment')
+import khipu
+actual = Path(khipu.__file__).resolve().parent
+venv = project / '.venv'
+in_source = actual == (project / 'src/khipu').resolve()
+in_venv = venv in actual.parents
+if not (in_source or in_venv):
+    raise RuntimeError('Khipu imported outside selected installation')
+if getattr(khipu, '__version__', None) != expected['khipu_version']:
+    raise RuntimeError('Khipu version mismatch')
+vendor_dir = (project / 'vendor').resolve()
+cohort = {}
+for dist_name, wanted_version in expected['cohort'].items():
+    dist = importlib.metadata.distribution(dist_name)
+    site = Path(dist.locate_file('')).resolve()
+    if venv not in site.parents:
+        raise RuntimeError('Khipu dependency outside its environment: ' + dist_name)
+    if dist.version != wanted_version:
+        raise RuntimeError('Khipu dependency version mismatch: ' + dist_name)
+    direct = json.loads(dist.read_text('direct_url.json') or '{}')
+    url = urlsplit(direct.get('url', ''))
+    if url.scheme != 'file' or url.netloc or Path(unquote(url.path)).resolve().parent != vendor_dir:
+        raise RuntimeError('Khipu dependency not installed from reviewed vendor wheel: ' + dist_name)
+    cohort[dist_name] = dist.version
+for name, relative in {'KHIPU_WORKSPACES': 'data/khipu', 'AKOUSMATA_PATH': 'data/akousmata'}.items():
+    wanted = root / relative
+    if os.environ.get(name) != str(wanted) or wanted.resolve() != wanted:
+        raise RuntimeError('Khipu configured path outside selected installation: ' + name)
+print(json.dumps({'khipu_version': khipu.__version__, 'python': sys.version.split()[0],
+                  'cohort': cohort, 'source': str(project)}))
+'''
+    return [
+        str(root / "src/khipu/.venv/bin/python"),
+        "-I",
+        "-B",
+        "-c",
+        script,
+        str(root),
+        json.dumps(expected),
+    ]

@@ -27,6 +27,11 @@ class Repository:
     ref: str = "main"
     version: str = ""
     revision: str = ""
+    package_version: str = ""
+
+    @property
+    def distribution_version(self) -> str:
+        return self.package_version or self.version
 
 
 @dataclass(frozen=True)
@@ -59,41 +64,55 @@ REPOSITORIES: Mapping[str, Repository] = {
         key="oida",
         name="Oída",
         url="https://github.com/sonicfieldlabs/oida.git",
-        ref="v0.10.0",
-        version="0.10.0",
-        revision="4f934c7854bceda044f5be22f2567315d4af7ba2",
+        ref="v0.19.0",
+        version="0.19.0",
+        revision="41b50ec54d0ace4f179ea9945bb9e1425577cc8e",
+        package_version="0.19.0",
     ),
     "germ": Repository(
         key="germ",
         name="GERM",
         url="https://github.com/sonicfieldlabs/germ.git",
-        ref="v0.5.0",
-        version="0.5.0",
-        revision="2b765983e2e6c89008d4d6f8fba9701876ee4783",
+        ref="v0.8.1",
+        version="0.8.1",
+        revision="77ddd6764a09fdb5545a7fa22242ba267463c3a9",
+        package_version="0.8.1",
     ),
     "akouo": Repository(
         key="akouo",
         name="AKOÚŌ",
         url="https://github.com/sonicfieldlabs/akouo.git",
-        ref="v0.9.2",
-        version="0.9.2",
-        revision="d3c0405279ae00e3b6e1ebc46136aefa0889ab7a",
+        ref="v0.9.3",
+        version="0.9.3",
+        revision="f9d2348a463204e2e767936e08d6b4d0796e4547",
+        package_version="0.13.2",
     ),
     "earworm": Repository(
         key="earworm",
         name="Earworm",
         url="https://github.com/sonicfieldlabs/earworm.git",
-        ref="v0.7.0",
-        version="0.7.0",
-        revision="c130fa61423517a0cc2ca8071124537978fad825",
+        ref="v0.9.1",
+        version="0.9.1",
+        revision="f9b8f9bc6d2131be8e33b18328918d5cc688e64d",
+        package_version="0.11.1",
     ),
     "akousmata": Repository(
         key="akousmata",
         name="Akousmata",
         url="https://github.com/sonicfieldlabs/akousmata.git",
-        ref="v0.7.0",
-        version="0.7.0",
-        revision="838029d80360e04a01149437f30610503fd66794",
+        ref="v0.10.2",
+        version="0.10.2",
+        revision="86ab136550452b7454be20e31bb0f9130e38afe0",
+        package_version="0.10.2",
+    ),
+    "khipu": Repository(
+        key="khipu",
+        name="Khipu",
+        url="https://github.com/sonicfieldlabs/khipu.git",
+        ref="v0.15.0",
+        version="0.15.0",
+        revision="4ed18f2978b2c4051a3d49be341a957c592d49f7",
+        package_version="0.15.0",
     ),
 }
 
@@ -178,8 +197,16 @@ MEMORY_ACCOUNT_CAPABILITIES: Mapping[str, object] = {
     "machine_core_immutable": True,
 }
 
+# Optional Khipu local workspace coordinator contracts verified when the khipu profile is selected.
+KHIPU_CONTRACTS: Mapping[str, str] = {
+    "runtime": "khipu/runtime/v1",
+    "listening_line": "khipu/listening-line/v1",
+    "owner_identity": "centaur/owner-identity/v1",
+}
+
 CORE_SOURCE_KEYS: Tuple[str, ...] = ("earworm", "akouo", "akousmata", "oida")
 GERM_SOURCE_KEYS: Tuple[str, ...] = ("germ",)
+KHIPU_SOURCE_KEYS: Tuple[str, ...] = ("khipu",)
 
 MOSS_AUDIO_REPOSITORY = Repository(
     key="moss-audio",
@@ -193,7 +220,7 @@ STABLE_AUDIO_REPOSITORY = Repository(
     name="Stable Audio 3",
     url="https://github.com/Stability-AI/stable-audio-3.git",
     ref="main",
-    # Match the immutable source revision in GERM v0.5.0's uv.lock.
+    # Match the immutable source revision in GERM v0.8.1's uv.lock.
     revision="fa5ee841dd49bae0fa361fac26904adc27fd400e",
 )
 
@@ -341,6 +368,18 @@ MODEL_PRESETS: Mapping[str, Mapping[str, Tuple[str, ...]]] = {
         "all": ("stable-small-sfx", "stable-small-music", "stable-medium"),
         "none": (),
     },
+    "khipu": {
+        "recommended": ("moss-4b-instruct", "moss-4b-thinking"),
+        "4b": ("moss-4b-instruct", "moss-4b-thinking"),
+        "8b": ("moss-8b-instruct", "moss-8b-thinking"),
+        "all": (
+            "moss-4b-instruct",
+            "moss-4b-thinking",
+            "moss-8b-instruct",
+            "moss-8b-thinking",
+        ),
+        "none": (),
+    },
     "full": {
         "recommended": (
             "moss-4b-instruct",
@@ -357,6 +396,7 @@ RUNTIME_RESERVE_GB: Mapping[str, int] = {
     "core": 7,
     "oida": 7,
     "germ": 9,
+    "khipu": 8,
     "full": 14,
 }
 
@@ -365,18 +405,20 @@ def normalize_profile(profile: str) -> str:
     """Return the canonical install profile, retaining the old Oída alias."""
     if profile == "oida":
         return "core"
-    if profile in {"core", "germ", "full"}:
+    if profile in {"core", "germ", "full", "khipu"}:
         return profile
-    raise ValueError("profile must be core, germ, or full")
+    raise ValueError("profile must be core, germ, full, or khipu")
 
 
 def profile_includes(profile: str, application: str) -> bool:
     canonical = normalize_profile(profile)
     if application == "oida":
-        return canonical in {"core", "full"}
+        return canonical in {"core", "full", "khipu"}
     if application == "germ":
         return canonical in {"germ", "full"}
-    raise ValueError("application must be oida or germ")
+    if application == "khipu":
+        return canonical == "khipu"
+    raise ValueError("application must be oida, germ, or khipu")
 
 
 def source_keys(component: str) -> Tuple[str, ...]:
@@ -385,6 +427,8 @@ def source_keys(component: str) -> Tuple[str, ...]:
         return CORE_SOURCE_KEYS
     if profile == "germ":
         return GERM_SOURCE_KEYS
+    if profile == "khipu":
+        return CORE_SOURCE_KEYS + KHIPU_SOURCE_KEYS
     if profile == "full":
         return CORE_SOURCE_KEYS + GERM_SOURCE_KEYS
     raise AssertionError("unreachable install profile")

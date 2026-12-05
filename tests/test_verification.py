@@ -66,7 +66,7 @@ class CoreVerificationTests(unittest.TestCase):
     def test_distribution_drift_is_rejected(self):
         site = self.pth.parent
         metadata = next(site.glob('akousma-*.dist-info/METADATA'))
-        metadata.write_text(metadata.read_text().replace('Version: 0.7.0', 'Version: 0.0.1'))
+        metadata.write_text(metadata.read_text().replace('Version: 0.11.1', 'Version: 0.0.1'))
         self.assertEqual(_check_core_environment(self.root, self.environment).status, 'fail')
 
     def test_unselected_and_symlinked_store_paths_are_rejected(self):
@@ -95,12 +95,27 @@ class CoreVerificationTests(unittest.TestCase):
         origin.write_text(json.dumps({'url': (Path(self.tmp.name)/'unselected-project').as_uri()}))
         self.assertEqual(_check_core_environment(self.root, self.environment).status, 'fail')
 
+    def test_vendored_wheel_origin_inside_oida_vendor_passes(self):
+        site = self.pth.parent
+        vendor_dir = self.root / 'src/oida/vendor'
+        vendor_dir.mkdir(parents=True, exist_ok=True)
+        for module, spec in self.expected.items():
+            shutil.move(spec['path'], site / module)
+            info = site / (spec['distribution'].replace('-', '_') + '-' + spec['version'] + '.dist-info')
+            if module == 'oida':
+                url = Path(spec['project']).as_uri()
+            else:
+                whl = vendor_dir / (spec['distribution'].replace('-', '_') + '-' + spec['version'] + '-py3-none-any.whl')
+                whl.write_bytes(b'wheel')
+                url = whl.as_uri()
+            (info / 'direct_url.json').write_text(json.dumps({'url': url}))
+        self.assertEqual(_check_core_environment(self.root, self.environment).status, 'pass')
 
 
-@unittest.skipUnless(sys.version_info[:2] == (3, 12), "GERM installs Python 3.12")
+
+@unittest.skipUnless(sys.version_info >= (3, 12), "GERM installs Python 3.12+")
 class GermVerificationTests(unittest.TestCase):
     def setUp(self):
-        from listening_stack.catalog import REPOSITORIES
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name).resolve() / "install"
         project = self.root / "src/germ"
@@ -110,14 +125,16 @@ class GermVerificationTests(unittest.TestCase):
             "import sysconfig; print(sysconfig.get_path('purelib'))"], text=True).strip())
         (site / "akousma").mkdir()
         (site / "akousma/__init__.py").write_text("")
-        self.metadata = site / "akousma-0.7.0.dist-info"
+        self.metadata = site / "akousma-0.11.1.dist-info"
         self.metadata.mkdir()
-        (self.metadata / "METADATA").write_text("Name: akousma\nVersion: 0.7.0\n")
-        (self.metadata / "direct_url.json").write_text(json.dumps({
-            "vcs_info": {"commit_id": REPOSITORIES["earworm"].revision}}))
+        (self.metadata / "METADATA").write_text("Name: akousma\nVersion: 0.11.1\n")
+        vendor_whl = project / "vendor" / "akousma-0.11.1-py3-none-any.whl"
+        vendor_whl.parent.mkdir(parents=True, exist_ok=True)
+        vendor_whl.write_bytes(b"wheel")
+        (self.metadata / "direct_url.json").write_text(json.dumps({"url": vendor_whl.as_uri()}))
         (project / "server").mkdir()
         (project / "server/__init__.py").write_text("")
-        (project / "server/identity.py").write_text("__version__ = '0.5.0'\n")
+        (project / "server/identity.py").write_text("__version__ = '0.8.1'\n")
         (project / "server/config.py").write_text(
             "import os\nfrom pathlib import Path\nfrom types import SimpleNamespace\n"
             "def get_settings(): return SimpleNamespace(output_root=Path(os.environ['GERM_OUTPUT_DIR']))\n")
@@ -153,6 +170,62 @@ class GermVerificationTests(unittest.TestCase):
     def test_missing_interpreter_fails(self):
         (self.root / 'src/germ/.venv/bin/python').unlink()
         self.assertEqual(self.check(), 'fail')
+
+
+@unittest.skipUnless(sys.version_info >= (3, 12), "Khipu installs Python 3.12+")
+class KhipuVerificationTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name).resolve() / "install"
+        project = self.root / "src/khipu"
+        venv.EnvBuilder(with_pip=False, symlinks=True).create(project / ".venv")
+        python = project / ".venv/bin/python"
+        site = Path(
+            subprocess.check_output(
+                [str(python), "-I", "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"],
+                text=True,
+            ).strip()
+        )
+        (site / "khipu").mkdir()
+        (site / "khipu/__init__.py").write_text("__version__ = '0.15.0'\n")
+        vendor_dir = project / "vendor"
+        vendor_dir.mkdir(parents=True, exist_ok=True)
+        for dist_name, version in (
+            ("akousma", "0.11.1"),
+            ("akousmata", "0.10.2"),
+            ("akouo-contract", "0.13.2"),
+        ):
+            info = site / f"{dist_name.replace('-', '_')}-{version}.dist-info"
+            info.mkdir()
+            (info / "METADATA").write_text(f"Name: {dist_name}\nVersion: {version}\n")
+            whl = vendor_dir / f"{dist_name.replace('-', '_')}-{version}-py3-none-any.whl"
+            whl.write_bytes(b"wheel")
+            (info / "direct_url.json").write_text(json.dumps({"url": whl.as_uri()}))
+        self.environment = Installer(
+            Selection("khipu", [], [], "mock", self.root), Runner(quiet=True)
+        )._environment()
+        for relative in ("data/khipu", "data/akousmata", "data/oida", "data/audio", "models/huggingface"):
+            (self.root / relative).mkdir(parents=True)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def check(self):
+        from listening_stack.doctor import _check_khipu_environment
+        return _check_khipu_environment(self.root, self.environment).status
+
+    def test_khipu_v5_cohort_passes(self):
+        self.assertEqual(self.check(), "pass")
+
+    def test_khipu_workspace_escape_fails(self):
+        self.environment["KHIPU_WORKSPACES"] = self.tmp.name
+        self.assertEqual(self.check(), "fail")
+
+    def test_khipu_version_drift_fails(self):
+        site = next((self.root / "src/khipu/.venv/lib").glob("python*/site-packages"))
+        (site / "khipu/__init__.py").write_text("__version__ = '0.0.1'\n")
+        self.assertEqual(self.check(), "fail")
+
 
 if __name__ == '__main__':
     unittest.main()
