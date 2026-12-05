@@ -30,21 +30,29 @@ def pinned_cli():
 @pytest.mark.parametrize("target", supported_integrations())
 def test_advertised_adapter_dispatches_through_the_exact_pinned_cli(target, monkeypatch, capsys):
     calls = []
-    adapter = SimpleNamespace(install=lambda selected: calls.append(selected) or {"target": selected})
+    adapter = SimpleNamespace(
+        TARGETS=supported_integrations(),
+        install=lambda selected: calls.append(selected) or {"target": selected},
+    )
     monkeypatch.setitem(sys.modules, "oida.integrations", adapter)
     pinned_cli()._lifecycle_main(["integrate", target, "--json"])
     assert calls == [target]
     assert json.loads(capsys.readouterr().out) == {"target": target}
 
 
-def test_pi_is_not_advertised_and_the_pinned_cli_rejects_it():
-    assert "pi" not in select_integrations(["all"])
+def test_unknown_adapter_is_rejected_and_historical_pin_excludes_pi(monkeypatch):
+    adapter = SimpleNamespace(TARGETS=supported_integrations(), install=lambda selected: {})
+    monkeypatch.setitem(sys.modules, "oida.integrations", adapter)
+    assert "pi" in select_integrations(["all"])
+    assert "pi" not in select_integrations(
+        ["all"], revision="4f934c7854bceda044f5be22f2567315d4af7ba2"
+    )
     with pytest.raises(SystemExit) as error:
-        pinned_cli()._lifecycle_main(["integrate", "pi", "--json"])
+        pinned_cli()._lifecycle_main(["integrate", "unknown-adapter", "--json"])
     assert error.value.code == 2
 
 
-@pytest.mark.parametrize("targets", [["pi"], ["all", "pi"]])
+@pytest.mark.parametrize("targets", [["unknown-adapter"], ["all", "unknown-adapter"]])
 def test_unsupported_install_selection_has_no_filesystem_effect(tmp_path, targets):
     root = tmp_path / "uncreated"
     selection = Selection("core", [], targets, "mock", root)
@@ -75,7 +83,7 @@ def test_existing_install_validates_every_target_before_any_host_write(tmp_path,
     monkeypatch.setattr(cli, "load_state", lambda root: state)
     monkeypatch.setattr(cli.Runner, "run", lambda *args, **kwargs: calls.append((args, kwargs)))
     with pytest.raises(SystemExit) as error:
-        main(["integrate", "all", "pi", "--root", str(tmp_path)])
+        main(["integrate", "all", "unknown-adapter", "--root", str(tmp_path)])
     assert error.value.code == 1
     assert calls == []
     main(["integrate", "all", "--root", str(tmp_path)])

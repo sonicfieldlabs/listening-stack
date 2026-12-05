@@ -18,6 +18,7 @@ from . import __version__
 from .catalog import (
     ACCOUNTABLE_LISTENING_CONTRACTS,
     ALL_REPOSITORIES,
+    KHIPU_CONTRACTS,
     MODELS,
     MOSS_AUDIO_REPOSITORY,
     REPOSITORIES,
@@ -30,7 +31,7 @@ from .catalog import (
     source_keys,
 )
 from .system import Runner, executable, is_apple_silicon
-from .verification import core_probe_command, germ_probe_command
+from .verification import core_probe_command, germ_probe_command, khipu_probe_command
 from .integration_catalog import select_integrations, supported_integrations
 
 
@@ -303,6 +304,8 @@ class Installer:
             paths.extend((self.root / "data" / "oida", self.root / "data" / "audio"))
         if profile_includes(self.profile, "germ"):
             paths.append(self.root / "data" / "germ")
+        if profile_includes(self.profile, "khipu"):
+            paths.append(self.root / "data" / "khipu")
         for path in paths:
             if path.is_symlink():
                 raise RuntimeError(
@@ -322,9 +325,9 @@ class Installer:
         self.runner.note("  ✓ git")
         self.runner.note("  ✓ curl")
         self.runner.note("  ✓ Python %s" % platform.python_version())
-        if sys.version_info < (3, 9):
+        if sys.version_info < (3, 11):
             raise RuntimeError(
-                "The installation assistant requires Python 3.9 or newer"
+                "The installation assistant requires Python 3.11 or newer"
             )
         if sys.platform == "darwin" and not self.runner.dry_run:
             result = self.runner.capture(["xcode-select", "-p"], check=False)
@@ -531,6 +534,11 @@ class Installer:
                     ["./install.sh"],
                     cwd=self.vendor_root / "stable-audio-3" / "optimized" / "mlx",
                 )
+        if profile_includes(self.profile, "khipu"):
+            self.runner.run(
+                [self.uv, "sync", "--locked", "--python", "3.12"],
+                cwd=self.src_root / "khipu",
+            )
 
     def _ensure_hf(self) -> None:
         binary = Path(self.hf)
@@ -689,6 +697,15 @@ class Installer:
         if self.profile == "full":
             environment["OIDA_GERM_URL"] = "http://127.0.0.1:5178"
             environment["GERM_OIDA_URL"] = "http://127.0.0.1:8765"
+        if profile_includes(self.profile, "khipu"):
+            environment.update(
+                {
+                    "KHIPU_HOST": "127.0.0.1",
+                    "KHIPU_PORT": "5288",
+                    "KHIPU_WORKSPACES": str(self.root / "data" / "khipu"),
+                    "KHIPU_OIDA_URL": "http://127.0.0.1:8765",
+                }
+            )
         moss = [model for model in self.models if model.application == "oida"]
         if moss:
             instruct = _preferred_moss(moss, "instruct")
@@ -745,6 +762,14 @@ class Installer:
         germ_interoperability: Dict[str, object] = {}
         if profile_includes(self.profile, "germ"):
             germ_interoperability = germ_interoperability_metadata()
+        khipu_contracts: Dict[str, str] = {}
+        if profile_includes(self.profile, "khipu"):
+            khipu_contracts = dict(KHIPU_CONTRACTS)
+        optional_components: List[str] = []
+        if self.profile == "full":
+            optional_components.append("germ")
+        if profile_includes(self.profile, "khipu"):
+            optional_components.append("khipu")
         state: Dict[str, object] = {
             "schema_version": 2,
             "contract": STATE_CONTRACT,
@@ -755,13 +780,14 @@ class Installer:
             "component": self.profile,
             "components": list(source_keys(self.profile)),
             "core_components": list(source_keys("core")),
-            "optional_components": ["germ"] if self.profile == "full" else [],
+            "optional_components": optional_components,
             "models": list(self.selection.model_keys),
             "model_revisions": dict(sorted(self.model_revisions.items())),
             "provider": self._resolved_provider(),
             "integrations": list(self.selection.integrations),
             "commits": dict(self.commits),
             "contracts": dict(ACCOUNTABLE_LISTENING_CONTRACTS),
+            "khipu_contracts": khipu_contracts,
             "repositories": repositories,
             "germ_interoperability": germ_interoperability,
             "environment": dict(environment),
@@ -787,6 +813,11 @@ class Installer:
         if profile_includes(self.profile, "oida"):
             self.runner.run(
                 core_probe_command(self.root),
+                env=environment,
+            )
+        if profile_includes(self.profile, "khipu"):
+            self.runner.run(
+                khipu_probe_command(self.root),
                 env=environment,
             )
         if profile_includes(self.profile, "germ"):

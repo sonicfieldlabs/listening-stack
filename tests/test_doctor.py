@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from listening_stack.catalog import (  # noqa: E402
     ACCOUNTABLE_LISTENING_CONTRACTS,
+    KHIPU_CONTRACTS,
     germ_interoperability_metadata,
     MEMORY_ACCOUNT_CAPABILITIES,
     MODELS,
@@ -20,6 +21,8 @@ from listening_stack.doctor import (  # noqa: E402
     OIDA_SCHEMA_PATHS,
     _check_germ_boundary,
     _check_germ_interoperability,
+    _check_khipu_contracts_state,
+    _check_khipu_runtime_contract,
     _check_model,
     _check_oida_accountability_contracts,
     _check_private_file,
@@ -30,7 +33,7 @@ from listening_stack.doctor import (  # noqa: E402
 
 def _gateway_manifest():
     return {
-        "version": "0.10.0",
+        "version": "0.19.0",
         "contract": "oida/gateway/v0.6",
         "components": {
             "akouo": {"contract": "akouo/v0.9"},
@@ -140,7 +143,25 @@ class DoctorTests(unittest.TestCase):
             (Path(temporary) / ".git").mkdir()
             check = _check_repository(Path(temporary), "oida", spec.revision)
         self.assertEqual(check.status, "pass")
-        self.assertIn("v0.10.0", check.detail)
+        self.assertIn("v0.19.0", check.detail)
+
+    def test_khipu_contracts_state_and_live_runtime_check(self):
+        current = {"khipu_contracts": dict(KHIPU_CONTRACTS)}
+        self.assertEqual(_check_khipu_contracts_state(current).status, "pass")
+        self.assertEqual(_check_khipu_contracts_state({}).status, "warn")
+        with patch(
+            "listening_stack.doctor._fetch_local_json",
+            return_value={"contract": KHIPU_CONTRACTS["runtime"], "version": "0.15.0"},
+        ):
+            live = _check_khipu_runtime_contract("http://127.0.0.1:5288")
+        self.assertEqual(live.status, "pass")
+        self.assertIn("0.15.0", live.detail)
+        with patch(
+            "listening_stack.doctor._fetch_local_json",
+            return_value={"contract": "khipu/runtime/v999", "version": "0.15.0"},
+        ):
+            bad = _check_khipu_runtime_contract("http://127.0.0.1:5288")
+        self.assertEqual(bad.status, "fail")
 
     def test_oida_live_contracts_verify_manifest_and_four_schemas(self):
         manifest = _gateway_manifest()

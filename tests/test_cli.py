@@ -38,8 +38,8 @@ class CliTests(unittest.TestCase):
                     ]
                 )
             self.assertIn("Dry run complete", output.getvalue())
-            self.assertIn("Oída v0.10.0", output.getvalue())
-            self.assertIn("GERM v0.5.0", output.getvalue())
+            self.assertIn("Oída v0.19.0", output.getvalue())
+            self.assertIn("GERM v0.8.1", output.getvalue())
             self.assertIn("MASA v0.2.0", output.getvalue())
             self.assertIn("Cosmoaudition v0.2.0", output.getvalue())
             self.assertIn("cosmo/signal-catalog/v0.2", output.getvalue())
@@ -66,10 +66,34 @@ class CliTests(unittest.TestCase):
                 )
             plan = output.getvalue()
             self.assertIn("Listening core", plan)
-            self.assertIn("Oída v0.10.0", plan)
-            self.assertNotIn("GERM v0.5.0", plan)
+            self.assertIn("Oída v0.19.0", plan)
+            self.assertNotIn("GERM v0.8.1", plan)
+            self.assertNotIn("Khipu v0.15.0", plan)
             self.assertNotIn("MASA v0.2.0", plan)
             self.assertNotIn("Cosmoaudition v0.2.0", plan)
+
+    def test_khipu_profile_dry_run_includes_khipu_and_contracts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            output = StringIO()
+            with redirect_stdout(output):
+                main(
+                    [
+                        "install",
+                        "--component",
+                        "khipu",
+                        "--no-models",
+                        "--root",
+                        str(Path(temporary) / "stack"),
+                        "--yes",
+                        "--dry-run",
+                    ]
+                )
+            plan = output.getvalue()
+            self.assertIn("Listening core + optional Khipu", plan)
+            self.assertIn("Oída v0.19.0", plan)
+            self.assertIn("Khipu v0.15.0", plan)
+            self.assertIn("khipu/runtime/v1", plan)
+            self.assertNotIn("GERM v0.8.1", plan)
 
     def test_models_and_no_models_are_mutually_exclusive(self):
         with self.assertRaises(SystemExit) as raised:

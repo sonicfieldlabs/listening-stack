@@ -130,6 +130,27 @@ class InstallerTests(unittest.TestCase):
                 environment["GERM_ALLOWED_INPUT_ROOTS"].split(","),
             )
 
+    def test_khipu_profile_includes_core_and_khipu_without_germ(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "install"
+            state = Installer(
+                self.selection(root, component="khipu"),
+                Runner(dry_run=True, quiet=True),
+            ).install()
+            self.assertEqual(state["profile"], "khipu")
+            self.assertEqual(state["optional_components"], ["khipu"])
+            self.assertEqual(
+                state["components"], ["earworm", "akouo", "akousmata", "oida", "khipu"]
+            )
+            self.assertEqual(state["khipu_contracts"]["runtime"], "khipu/runtime/v1")
+            self.assertEqual(
+                state["environment"]["KHIPU_WORKSPACES"],
+                str(Path(state["root"]) / "data" / "khipu"),
+            )
+            self.assertEqual(state["environment"]["KHIPU_PORT"], "5288")
+            self.assertNotIn("GERM_HOST", state["environment"])
+            self.assertFalse(root.exists())
+
     def test_gated_weights_require_explicit_confirmation(self):
         with tempfile.TemporaryDirectory() as temporary:
             selection = self.selection(

@@ -4,7 +4,7 @@
 
 The normal entry point asks bounded questions:
 
-1. Keep the default listening core, add optional GERM, or install GERM alone.
+1. Keep the default listening core, add optional Khipu (`--component khipu`), add optional GERM (`--component full`), or install GERM alone.
 2. Choose a recommended, complete, empty, or custom model set.
 3. Choose the Stable Audio 3 provider when GERM weights are selected.
 4. Optionally select Oída host integrations.
@@ -45,9 +45,10 @@ For `--component germ`:
 - `none`: mock provider only.
 
 For `--component full`, use `recommended`, `all`, or `none`. This is the
-explicit core-plus-GERM profile. The earlier `--component oida` spelling remains
-accepted as a compatibility alias for `core`, but new automation should use the
-profile name.
+explicit core-plus-GERM profile. For `--component khipu` (core plus Khipu
+workspace coordinator), the MOSS model presets match `core`. The earlier
+`--component oida` spelling remains accepted as a compatibility alias for
+`core`, but new automation should use the profile name.
 
 Individual keys can be comma-separated:
 
@@ -74,7 +75,7 @@ remain under Hugging Face's credential handling and are not written to stack
 state or environment files.
 
 MOSS-Audio checkpoints are downloaded at the immutable revisions tested by
-Oída 0.10.0. Stable Audio 3 currently resolves the selected gated model through
+Oída 0.19.0. Stable Audio 3 currently resolves the selected gated model through
 its upstream loader; when the Hugging Face cache exposes the resolved `main`
 revision, the installer records it in `state.json`.
 

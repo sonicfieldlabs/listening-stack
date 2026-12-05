@@ -69,43 +69,44 @@ chmod +x listening-stack.pyz
 ## What the Assistant Can Install
 
 - **Core profile (default):** AKOÚŌ, Earworm, Akousmata, Oída, and any selected
-  MOSS-Audio models. It neither installs nor configures GERM.
+  MOSS-Audio models. It neither installs nor configures GERM or Khipu.
+- **Khipu profile (optional):** the listening core plus Khipu (`v0.15.0`) as the
+  local workspace coordinator and web interface (`--component khipu`).
 - **Full profile:** the core plus an explicitly selected GERM installation and,
   when requested, one local Stable Audio 3 provider.
 - **GERM only:** GERM with its mock path or a selected Stable Audio 3 runtime.
 - **Model-free paths:** the core's deterministic/stub route and, only in a
   GERM-containing profile, GERM's mock route, with no weights or hosted account.
-- **Optional agent adapters:** Hermes, Codex, Claude, OpenClaw, and OpenCode,
+- **Optional agent adapters:** Hermes, Codex, Claude, OpenClaw, OpenCode, and Pi,
   installed through Oída only after they are selected.
 
 Sources are cloned into a dedicated installation directory. The installer
 verifies every existing origin and refuses to update a dirty or unexpected
-checkout. Releases `0.4.1` to `0.5.1` and the `0.6.1` and `0.7.0` candidates install one
-immutable compatibility set and record the exact commits they installed in
-local state:
+checkout. The current default compatibility set pins the v5 cohort and records
+the exact commits installed in local state:
 
 | Component | Tested release |
 | --- | --- |
-| Oída | 0.10.0 |
-| GERM | 0.5.0 |
-| AKOÚŌ | 0.9.2 |
-| Earworm / Akousma schema | 0.7.0 / 1.6 |
-| Akousmata | 0.7.0 |
+| Oída | 0.19.0 |
+| GERM | 0.8.1 |
+| AKOÚŌ | 0.9.3 (`akouo-contract` 0.13.2) |
+| Earworm / Akousma schema | 0.9.1 (`akousma` 0.11.1 / schema 1.6–1.9) |
+| Akousmata | 0.10.2 |
+| Khipu *(optional `--component khipu`)* | 0.15.0 |
 
-Later owner releases resolve their sibling packages from reviewed wheels
-instead of sibling checkouts, so advancing this managed set is a separate
-installer revision with its own qualification. The newer owners are selected by
-the wheel candidates described below.
+Each owner resolves its sibling packages from reviewed wheels under `vendor/`
+locked by `uv.lock`, and `listening-stack doctor` verifies both repository
+revisions and installed package origins.
 
 The official MOSS-Audio source is pinned to the revision tested with Oída
-0.10.0. Stable Audio 3 source is pinned to the same revision locked by GERM
-0.5.0. Rerunning this installer therefore reproduces the compatibility set;
+0.19.0. Stable Audio 3 source is pinned to the same revision locked by GERM
+0.8.1. Rerunning this installer therefore reproduces the compatibility set;
 it does not silently advance a checkout to a newer moving branch.
 
 For a GERM-containing profile, state also records the exact MASA 0.2.0 and
 Cosmoaudition 0.2.0 release commits and the MASA schemas, Cosmoaudition
 modulation/signal-catalog contracts, and GERM bridge contract reviewed with
-GERM 0.5.0. Those repositories remain independent compatibility references;
+GERM. Those repositories remain independent compatibility references;
 the Listening Stack does not clone, run, or configure either one.
 
 ## Accountable Listening Contract
@@ -201,7 +202,7 @@ runtime paths, and attribution guidance.
 ## Requirements
 
 - macOS or Linux.
-- Python 3.9 or newer for the assistant. It asks `uv` to install Python 3.12
+- Python 3.11 or newer for the assistant. It asks `uv` to install Python 3.12
   for Oída and compatible project environments.
 - Git and curl.
 - ffmpeg for complete audio decoding. The assistant can install it through
