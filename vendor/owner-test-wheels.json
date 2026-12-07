@@ -1,5 +1,5 @@
 {
-  "purpose": "Owner integration fixtures for the listening-research-core/v5 cohort; historical selections and the public bootstrap remain separate.",
+  "purpose": "Owner integration fixtures for the listening-research-core/v6 cohort; historical selections and the public bootstrap remain separate.",
   "wheels": [
     {
       "distribution": "akouo-contract",
@@ -13,36 +13,36 @@
     },
     {
       "distribution": "akousma",
-      "version": "0.11.1",
-      "sha256": "95316708691bbde33b2a33a35cf92ce5c883f986b155c02e4f03b076dfca7174",
+      "version": "0.11.2",
+      "sha256": "8496f54976408139a5e90bfba4ecfff3732795340925605f228bdc0d99e16b9f",
       "source_repository": "earworm",
-      "base_commit": "51a7f9176f77b831b1badf34c6e5c8c6360b627c",
+      "base_commit": "9acdb0c66c633289c32191a2cfd083459cfd6b6d",
       "build_state": "Built from the committed source at base_commit (clean worktree); registry publication remains separate.",
       "published": false,
-      "file": "akousma-0.11.1-py3-none-any.whl"
+      "file": "akousma-0.11.2-py3-none-any.whl"
     },
     {
       "distribution": "akousmata",
-      "version": "0.10.2",
-      "sha256": "9cb1cd274294199d6c400eda844f92aee0459cc93a22961cd76eac04c2c832f5",
+      "version": "0.10.3",
+      "sha256": "dd1cce85b691f0c13bb0ad4fafad898d40f5b618ddd6d0a8d31f705eab8878d8",
       "source_repository": "akousmata",
-      "base_commit": "ed5bf14c5fed22994479f898e7bc29b40857780a",
+      "base_commit": "7f10d4139c7116ac852261078e3e41021b3b736e",
       "build_state": "Built from the committed source at base_commit (clean worktree); registry publication remains separate.",
       "published": false,
-      "file": "akousmata-0.10.2-py3-none-any.whl"
+      "file": "akousmata-0.10.3-py3-none-any.whl"
     },
     {
       "distribution": "sonicfield-oida",
-      "version": "0.19.0",
-      "sha256": "e01c9f23d0577d921aba1fab29a926f453f35c3f2edfb35c0b52495e6a6076e7",
+      "version": "0.20.0",
+      "sha256": "a1dae511f20646388295beaaadce9cd8f784812faa3ba72fc6f7accdd45af880",
       "source_repository": "oida",
-      "base_commit": "ca19f66f490f4b9ca1593d22c42b99ddb86b4c35",
+      "base_commit": "b63f6e56bdbe86bafdc8f4b6414bf6efca43095b",
       "build_state": "Built from the committed source at base_commit (clean worktree); registry publication remains separate.",
       "published": false,
-      "file": "sonicfield_oida-0.19.0-py3-none-any.whl"
+      "file": "sonicfield_oida-0.20.0-py3-none-any.whl"
     }
   ],
-  "compatibility_basis": "listening-research-core/v5",
-  "oida_metadata_review": "Oída 0.19.0 (audio decisions, Covenant Gate 1, routing boundary hardening, MOSS residency). The 0.16.0, 0.14.1, and 0.13.2 fixture manifests are retained separately.",
-  "metadata_review": "Prepared 2 December 2026; exact wheel bytes and committed source identities identify this cohort."
+  "compatibility_basis": "listening-research-core/v6",
+  "oida_metadata_review": "Oída 0.20.0 (server split into domain routers, canonical Khipu workspace binding, latitude-true covenant coarsening, new secret and audio-decision URL refusals). The 0.19.0, 0.16.0, 0.14.1, and 0.13.2 fixture manifests are retained separately.",
+  "metadata_review": "Prepared 7 December 2026; exact wheel bytes and committed source identities identify this cohort."
 }

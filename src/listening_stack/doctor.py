@@ -719,12 +719,12 @@ def _check_khipu_environment(root: Path, environment: Mapping[str, object]) -> C
             "environment:khipu",
             "fail",
             str(exc),
-            "Rerun the installer with `--component khipu` to restore Khipu's v5 environment.",
+            "Rerun the installer with `--component khipu` to restore Khipu's v6 environment.",
         )
     return Check(
         "environment:khipu",
         "pass",
-        "Pinned Khipu v%s and v5 wheel cohort verified with bounded paths."
+        "Pinned Khipu v%s and v6 wheel cohort verified with bounded paths."
         % REPOSITORIES["khipu"].version,
     )
 

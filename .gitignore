@@ -37,6 +37,11 @@ vendor/*
 !vendor/akousma-0.10.1-py3-none-any.whl
 !vendor/akousmata-0.9.1-py3-none-any.whl
 !vendor/akouo_contract-0.12.1-py3-none-any.whl
+!vendor/sonicfield_oida-0.20.0-py3-none-any.whl
+!vendor/owner-test-wheels-0.19.0.json
+!vendor/oida-0.20.0-source-inputs.json
+!vendor/akousma-0.11.2-py3-none-any.whl
+!vendor/akousmata-0.10.3-py3-none-any.whl
 !vendor/SHA256SUMS
 !vendor/owner-test-wheels.json
 !vendor/NOTICE.md

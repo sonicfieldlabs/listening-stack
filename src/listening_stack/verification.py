@@ -150,7 +150,7 @@ print(json.dumps({'germ_version': server.identity.__version__, 'python': sys.ver
 
 
 def khipu_probe_command(root: Path) -> List[str]:
-    """Verify Khipu's selected source, v5 wheel cohort, and bounded paths without app startup."""
+    """Verify Khipu's selected source, v6 wheel cohort, and bounded paths without app startup."""
     root = root.resolve()
     expected = {
         "khipu_version": REPOSITORIES["khipu"].distribution_version,

@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/sonicfieldlabs/oida",
-  "revision": "41b50ec54d0ace4f179ea9945bb9e1425577cc8e",
+  "revision": "b63f6e56bdbe86bafdc8f4b6414bf6efca43095b",
   "purpose": "Exact pinned CLI parser/dispatch regression; host side effects are mocked",
   "files": {
     "cli.py": {

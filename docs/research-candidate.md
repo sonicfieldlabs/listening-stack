@@ -8,12 +8,13 @@ The versioned research selections are:
 | `/v2` | 0.14.0 | 0.7.0 | October release identities; exact manifest still required |
 | `/v3` | 0.14.1 | 0.7.1 | Audit repair candidates; unpublished, never released |
 | `/v4` | 0.16.0 | 0.8.0 | The circuit cohort; preserved historical selection |
-| `/v5` | 0.19.0 | 0.9.0 | Audio decisions, Covenant Gate 1, routing boundary, and MOSS residency; selected for current owner CI |
+| `/v5` | 0.19.0 | 0.9.0 | Audio decisions, Covenant Gate 1, routing boundary, and MOSS residency; preserved historical selection |
+| `/v6` | 0.20.0 | 0.10.0 | Domain routers, canonical Khipu binding, latitude-true coarsening; selected for current owner CI |
 
 Both `listening-research-core` and `listening-research-full` use these suffixes.
-`/v5` selects Oída 0.19.0, Akousma 0.11.1, Akousmata 0.10.2, AKOÚŌ 0.13.2 and installer
-0.9.0; full adds GERM 0.8.1. `/v4` (Oída 0.16.0, Akousma 0.11.0, Akousmata 0.10.1,
-AKOÚŌ 0.13.1, installer 0.8.0) and earlier selections remain preserved.
+`/v6` selects Oída 0.20.0, Akousma 0.11.2, Akousmata 0.10.3, AKOÚŌ 0.13.2 and installer
+0.10.0; full adds GERM 0.9.0. `/v5` (Oída 0.19.0, Akousma 0.11.1, Akousmata 0.10.2,
+AKOÚŌ 0.13.2, installer 0.9.0; full adds GERM 0.8.1) and earlier selections remain preserved.
 The repair profiles preserve the earlier selections and require new wheel hashes.
 Research CI installs the repaired owner wheel and requires zero skipped cohort tests.
 Preparing or verifying a candidate does not publish or activate it.
