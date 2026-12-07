@@ -19,12 +19,12 @@ Earworm, and Akousmata remain independent repositories with their own histories,
 licenses, and releases. The assistant does not duplicate their application
 code.
 
-Current installer release: `0.9.0` (see [CHANGELOG.md](CHANGELOG.md) for release
+Current installer release: `0.10.0` (see [CHANGELOG.md](CHANGELOG.md) for release
 history). Its default profiles install the tested set listed under
-[What the Assistant Can Install](#what-the-assistant-can-install). The owners'
-current versions are selected only by the opt-in candidates described below,
-which install from a reviewed offline bundle that is not published; the
-bootstrap command alone does not install them.
+[What the Assistant Can Install](#what-the-assistant-can-install), pinned by
+source commit. The research candidates described below select the same owner
+versions by exact wheel bytes from a reviewed offline bundle that is not
+published; the bootstrap command alone does not install them.
 
 The opt-in [LISTENING.md candidate](docs/listening-md-candidate.md) adds primary
 text/data inputs and completed textual works through a separately verified
@@ -70,7 +70,7 @@ chmod +x listening-stack.pyz
 
 - **Core profile (default):** AKOÚŌ, Earworm, Akousmata, Oída, and any selected
   MOSS-Audio models. It neither installs nor configures GERM or Khipu.
-- **Khipu profile (optional):** the listening core plus Khipu (`v0.15.0`) as the
+- **Khipu profile (optional):** the listening core plus Khipu (`v0.15.1`) as the
   local workspace coordinator and web interface (`--component khipu`).
 - **Full profile:** the core plus an explicitly selected GERM installation and,
   when requested, one local Stable Audio 3 provider.
@@ -82,31 +82,34 @@ chmod +x listening-stack.pyz
 
 Sources are cloned into a dedicated installation directory. The installer
 verifies every existing origin and refuses to update a dirty or unexpected
-checkout. The current default compatibility set pins the v5 cohort and records
+checkout. The current default compatibility set pins the v6 cohort and records
 the exact commits installed in local state:
 
 | Component | Tested release |
 | --- | --- |
-| Oída | 0.19.0 |
-| GERM | 0.8.1 |
+| Oída | 0.20.0 |
+| GERM | 0.9.0 |
 | AKOÚŌ | 0.9.3 (`akouo-contract` 0.13.2) |
-| Earworm / Akousma schema | 0.9.1 (`akousma` 0.11.1 / schema 1.6–1.9) |
-| Akousmata | 0.10.2 |
-| Khipu *(optional `--component khipu`)* | 0.15.0 |
+| Earworm / Akousma schema | 0.9.1 with `akousma` 0.11.2 (tag `akousma-v0.11.2`) / schema 1.6–1.9 |
+| Akousmata | 0.10.3 |
+| Khipu *(optional `--component khipu`)* | 0.15.1 |
 
 Each owner resolves its sibling packages from reviewed wheels under `vendor/`
 locked by `uv.lock`, and `listening-stack doctor` verifies both repository
 revisions and installed package origins.
 
 The official MOSS-Audio source is pinned to the revision tested with Oída
-0.19.0. Stable Audio 3 source is pinned to the same revision locked by GERM
-0.8.1. Rerunning this installer therefore reproduces the compatibility set;
+0.19.0, which 0.20.0 keeps. Stable Audio 3 source is pinned to the same revision
+locked by GERM 0.9.0. Rerunning this installer therefore reproduces the compatibility set;
 it does not silently advance a checkout to a newer moving branch.
 
 For a GERM-containing profile, state also records the exact MASA 0.2.0 and
 Cosmoaudition 0.2.0 release commits and the MASA schemas, Cosmoaudition
 modulation/signal-catalog contracts, and GERM bridge contract reviewed with
-GERM. Those repositories remain independent compatibility references;
+GERM. GERM 0.9.0 still speaks `masa/0.2.0` and the `v0.2` Cosmoaudition
+contracts, so these stay at the releases they were reviewed against; MASA 0.2.3
+and Cosmoaudition 0.4.0 are not yet reviewed with GERM. Those repositories
+remain independent compatibility references;
 the Listening Stack does not clone, run, or configure either one.
 
 ## Accountable Listening Contract

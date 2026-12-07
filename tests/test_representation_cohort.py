@@ -12,7 +12,7 @@ def test_installed_diagnostic_names_software_support_without_activation(tmp_path
     monkeypatch.chdir(tmp_path)
     report = installed_capabilities()
     assert report["state"] == "installed_software"
-    assert report["owners"] == {"sonicfield-oida":"0.19.0", "akousma":"0.11.1", "akousmata":"0.10.2", "akouo-contract":"0.13.2"}
+    assert report["owners"] == {"sonicfield-oida":"0.20.0", "akousma":"0.11.2", "akousmata":"0.10.3", "akouo-contract":"0.13.2"}
     assert set(report["execution"]["conventions"]) == {"text", "data", "morse", "notation", "glyphs", "code", "midi"}
     assert report["execution"]["output_forms"] == ["text"]
     assert report["execution"]["output_kinds"] == ["account", "work"]
@@ -50,7 +50,7 @@ def test_owner_test_wheels_and_lock_name_the_same_bytes():
         path: digest
         for digest, path in (line.split() for line in (root / "vendor/SHA256SUMS").read_text().splitlines() if line.strip())
     }
-    assert manifest["compatibility_basis"] == "listening-research-core/v5"
+    assert manifest["compatibility_basis"] == "listening-research-core/v6"
     for row in manifest["wheels"]:
         digest = hashlib.sha256((root / "vendor" / row["file"]).read_bytes()).hexdigest()
         assert digest == row["sha256"]

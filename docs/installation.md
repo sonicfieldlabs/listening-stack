@@ -75,7 +75,7 @@ remain under Hugging Face's credential handling and are not written to stack
 state or environment files.
 
 MOSS-Audio checkpoints are downloaded at the immutable revisions tested by
-Oída 0.19.0. Stable Audio 3 currently resolves the selected gated model through
+Oída 0.19.0, which 0.20.0 keeps. Stable Audio 3 currently resolves the selected gated model through
 its upstream loader; when the Hugging Face cache exposes the resolved `main`
 revision, the installer records it in `state.json`.
 

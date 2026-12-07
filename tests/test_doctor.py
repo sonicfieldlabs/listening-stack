@@ -33,7 +33,7 @@ from listening_stack.doctor import (  # noqa: E402
 
 def _gateway_manifest():
     return {
-        "version": "0.19.0",
+        "version": "0.20.0",
         "contract": "oida/gateway/v0.6",
         "components": {
             "akouo": {"contract": "akouo/v0.9"},
@@ -143,7 +143,7 @@ class DoctorTests(unittest.TestCase):
             (Path(temporary) / ".git").mkdir()
             check = _check_repository(Path(temporary), "oida", spec.revision)
         self.assertEqual(check.status, "pass")
-        self.assertIn("v0.19.0", check.detail)
+        self.assertIn("v0.20.0", check.detail)
 
     def test_khipu_contracts_state_and_live_runtime_check(self):
         current = {"khipu_contracts": dict(KHIPU_CONTRACTS)}
@@ -151,14 +151,14 @@ class DoctorTests(unittest.TestCase):
         self.assertEqual(_check_khipu_contracts_state({}).status, "warn")
         with patch(
             "listening_stack.doctor._fetch_local_json",
-            return_value={"contract": KHIPU_CONTRACTS["runtime"], "version": "0.15.0"},
+            return_value={"contract": KHIPU_CONTRACTS["runtime"], "version": "0.15.1"},
         ):
             live = _check_khipu_runtime_contract("http://127.0.0.1:5288")
         self.assertEqual(live.status, "pass")
-        self.assertIn("0.15.0", live.detail)
+        self.assertIn("0.15.1", live.detail)
         with patch(
             "listening_stack.doctor._fetch_local_json",
-            return_value={"contract": "khipu/runtime/v999", "version": "0.15.0"},
+            return_value={"contract": "khipu/runtime/v999", "version": "0.15.1"},
         ):
             bad = _check_khipu_runtime_contract("http://127.0.0.1:5288")
         self.assertEqual(bad.status, "fail")

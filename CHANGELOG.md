@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.10.0 — 2026-12-07
+
+- The default compatibility set moves to the v6 cohort: Oída 0.20.0, GERM 0.9.0,
+  Earworm 0.9.1 with `akousma` 0.11.2 (tag `akousma-v0.11.2`), Akousmata 0.10.3,
+  AKOÚŌ 0.9.3 (`akouo-contract` 0.13.2, unchanged) and, with `--component
+  khipu`, Khipu 0.15.1. Each is pinned by tag and commit.
+- Research v6: `listening-research-core/v6` and `listening-research-full/v6`
+  select the same owners by exact wheel bytes; `v1`–`v5` are preserved. The
+  0.19.0 owner fixture manifest is retained as `owner-test-wheels-0.19.0.json`,
+  and `oida-0.20.0-source-inputs.json` records the 0.20.0 source inputs.
+- Oída 0.20.0's integration adapters (Hermes, Codex, Claude, OpenClaw, OpenCode,
+  Pi) are the same as 0.19.0's and are admitted for its revision.
+- Names what 0.9.0's notes left out, from #30 and #31: the optional Khipu
+  profile (`--component khipu`) and its doctor check, the default set promoted
+  from historical pins to the owners' releases, and Python 3.11 or newer for the
+  assistant.
+- MASA and Cosmoaudition stay referenced at 0.2.0: GERM 0.9.0 still speaks
+  `masa/0.2.0` and the `v0.2` Cosmoaudition contracts, and MASA 0.2.3 (which
+  changes `processing-request.schema.json`) and Cosmoaudition 0.4.0 have not
+  been reviewed with GERM.
+- Unit-tested; the installer was not run end to end against these releases.
+
 ## 0.9.0 — 2026-12-02
 
 - Research v5 cohort: Oída 0.19.0 (audio decisions, Covenant Gate 1, routing

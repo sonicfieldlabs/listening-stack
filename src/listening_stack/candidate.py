@@ -44,6 +44,13 @@ RESEARCH_COVENANT_CORE = {
     "akouo-contract": "0.13.2", "sonicfield-listening-stack": "0.9.0",
 }
 RESEARCH_COVENANT_FULL = {**RESEARCH_COVENANT_CORE, "germ": "0.8.1"}
+# The v6 cohort: Oída 0.20.0 (domain routers, canonical Khipu binding, latitude-true coarsening),
+# Akousma 0.11.2, Akousmata 0.10.3, AKOÚŌ contract 0.13.2, and installer 0.10.0.
+RESEARCH_BINDING_CORE = {
+    "sonicfield-oida": "0.20.0", "akousma": "0.11.2", "akousmata": "0.10.3",
+    "akouo-contract": "0.13.2", "sonicfield-listening-stack": "0.10.0",
+}
+RESEARCH_BINDING_FULL = {**RESEARCH_BINDING_CORE, "germ": "0.9.0"}
 PROFILES = {"listening-stack-core/v1": CORE, "listening-stack-full/v1": FULL,
             "listening-md-core/v1": LISTENING_MD_CORE,
             "listening-research-core/v1": RESEARCH_CORE,
@@ -55,7 +62,9 @@ PROFILES = {"listening-stack-core/v1": CORE, "listening-stack-full/v1": FULL,
             "listening-research-core/v4": RESEARCH_CIRCUIT_CORE,
             "listening-research-full/v4": RESEARCH_CIRCUIT_FULL,
             "listening-research-core/v5": RESEARCH_COVENANT_CORE,
-            "listening-research-full/v5": RESEARCH_COVENANT_FULL}
+            "listening-research-full/v5": RESEARCH_COVENANT_FULL,
+            "listening-research-core/v6": RESEARCH_BINDING_CORE,
+            "listening-research-full/v6": RESEARCH_BINDING_FULL}
 APPLICATIONS = frozenset(FULL)
 
 

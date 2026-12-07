@@ -66,7 +66,7 @@ class CoreVerificationTests(unittest.TestCase):
     def test_distribution_drift_is_rejected(self):
         site = self.pth.parent
         metadata = next(site.glob('akousma-*.dist-info/METADATA'))
-        metadata.write_text(metadata.read_text().replace('Version: 0.11.1', 'Version: 0.0.1'))
+        metadata.write_text(metadata.read_text().replace('Version: 0.11.2', 'Version: 0.0.1'))
         self.assertEqual(_check_core_environment(self.root, self.environment).status, 'fail')
 
     def test_unselected_and_symlinked_store_paths_are_rejected(self):
@@ -125,16 +125,16 @@ class GermVerificationTests(unittest.TestCase):
             "import sysconfig; print(sysconfig.get_path('purelib'))"], text=True).strip())
         (site / "akousma").mkdir()
         (site / "akousma/__init__.py").write_text("")
-        self.metadata = site / "akousma-0.11.1.dist-info"
+        self.metadata = site / "akousma-0.11.2.dist-info"
         self.metadata.mkdir()
-        (self.metadata / "METADATA").write_text("Name: akousma\nVersion: 0.11.1\n")
-        vendor_whl = project / "vendor" / "akousma-0.11.1-py3-none-any.whl"
+        (self.metadata / "METADATA").write_text("Name: akousma\nVersion: 0.11.2\n")
+        vendor_whl = project / "vendor" / "akousma-0.11.2-py3-none-any.whl"
         vendor_whl.parent.mkdir(parents=True, exist_ok=True)
         vendor_whl.write_bytes(b"wheel")
         (self.metadata / "direct_url.json").write_text(json.dumps({"url": vendor_whl.as_uri()}))
         (project / "server").mkdir()
         (project / "server/__init__.py").write_text("")
-        (project / "server/identity.py").write_text("__version__ = '0.8.1'\n")
+        (project / "server/identity.py").write_text("__version__ = '0.9.0'\n")
         (project / "server/config.py").write_text(
             "import os\nfrom pathlib import Path\nfrom types import SimpleNamespace\n"
             "def get_settings(): return SimpleNamespace(output_root=Path(os.environ['GERM_OUTPUT_DIR']))\n")
@@ -187,12 +187,12 @@ class KhipuVerificationTests(unittest.TestCase):
             ).strip()
         )
         (site / "khipu").mkdir()
-        (site / "khipu/__init__.py").write_text("__version__ = '0.15.0'\n")
+        (site / "khipu/__init__.py").write_text("__version__ = '0.15.1'\n")
         vendor_dir = project / "vendor"
         vendor_dir.mkdir(parents=True, exist_ok=True)
         for dist_name, version in (
-            ("akousma", "0.11.1"),
-            ("akousmata", "0.10.2"),
+            ("akousma", "0.11.2"),
+            ("akousmata", "0.10.3"),
             ("akouo-contract", "0.13.2"),
         ):
             info = site / f"{dist_name.replace('-', '_')}-{version}.dist-info"
@@ -214,7 +214,7 @@ class KhipuVerificationTests(unittest.TestCase):
         from listening_stack.doctor import _check_khipu_environment
         return _check_khipu_environment(self.root, self.environment).status
 
-    def test_khipu_v5_cohort_passes(self):
+    def test_khipu_v6_cohort_passes(self):
         self.assertEqual(self.check(), "pass")
 
     def test_khipu_workspace_escape_fails(self):

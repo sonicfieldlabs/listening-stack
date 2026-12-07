@@ -50,23 +50,23 @@ class CatalogTests(unittest.TestCase):
             selected_models(["not-a-model"])
 
     def test_release_compatibility_set_is_immutable(self):
-        self.assertEqual(REPOSITORIES["oida"].version, "0.19.0")
-        self.assertEqual(REPOSITORIES["germ"].version, "0.8.1")
+        self.assertEqual(REPOSITORIES["oida"].version, "0.20.0")
+        self.assertEqual(REPOSITORIES["germ"].version, "0.9.0")
         self.assertEqual(REPOSITORIES["akouo"].version, "0.9.3")
         self.assertEqual(REPOSITORIES["akouo"].distribution_version, "0.13.2")
         self.assertEqual(REPOSITORIES["earworm"].version, "0.9.1")
-        self.assertEqual(REPOSITORIES["earworm"].distribution_version, "0.11.1")
-        self.assertEqual(REPOSITORIES["akousmata"].version, "0.10.2")
-        self.assertEqual(REPOSITORIES["khipu"].version, "0.15.0")
+        self.assertEqual(REPOSITORIES["earworm"].distribution_version, "0.11.2")
+        self.assertEqual(REPOSITORIES["akousmata"].version, "0.10.3")
+        self.assertEqual(REPOSITORIES["khipu"].version, "0.15.1")
         self.assertEqual(
             {key: repository.revision for key, repository in REPOSITORIES.items()},
             {
-                "oida": "41b50ec54d0ace4f179ea9945bb9e1425577cc8e",
-                "germ": "77ddd6764a09fdb5545a7fa22242ba267463c3a9",
+                "oida": "b63f6e56bdbe86bafdc8f4b6414bf6efca43095b",
+                "germ": "d61af302817d0875fc54c29628122809fdd416fd",
                 "akouo": "f9d2348a463204e2e767936e08d6b4d0796e4547",
-                "earworm": "f9b8f9bc6d2131be8e33b18328918d5cc688e64d",
-                "akousmata": "86ab136550452b7454be20e31bb0f9130e38afe0",
-                "khipu": "4ed18f2978b2c4051a3d49be341a957c592d49f7",
+                "earworm": "9acdb0c66c633289c32191a2cfd083459cfd6b6d",
+                "akousmata": "7f10d4139c7116ac852261078e3e41021b3b736e",
+                "khipu": "5ceb1515540ea4957bd705d2b2c9e53e82d91f54",
             },
         )
         for repository in REPOSITORIES.values():
