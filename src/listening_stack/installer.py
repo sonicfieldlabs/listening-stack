@@ -101,7 +101,11 @@ def load_state(root: Path) -> Dict[str, object]:
             raise ValueError(
                 "Listening Stack state has an invalid component set at %s" % path
             )
-        expected_optional = ["germ"] if canonical_profile == "full" else []
+        expected_optional = (
+            ["germ"]
+            if canonical_profile == "full"
+            else (["khipu"] if canonical_profile == "khipu" else [])
+        )
         if value.get("core_components") != list(source_keys("core")) or value.get(
             "optional_components"
         ) != expected_optional:
@@ -535,9 +539,26 @@ class Installer:
                     cwd=self.vendor_root / "stable-audio-3" / "optimized" / "mlx",
                 )
         if profile_includes(self.profile, "khipu"):
+            khipu_dir = self.src_root / "khipu"
+            build_frontends = khipu_dir / "scripts" / "build_frontends.mjs"
+            if build_frontends.is_file() and (
+                not (khipu_dir / "dist").is_dir()
+                or not (khipu_dir / "dist-artifact").is_dir()
+            ):
+                npm_bin = executable("npm") or "npm"
+                node_bin = executable("node") or "node"
+                if not (khipu_dir / "node_modules").is_dir():
+                    self.runner.run(
+                        [npm_bin, "ci", "--no-audit", "--no-fund"],
+                        cwd=khipu_dir,
+                    )
+                self.runner.run(
+                    [node_bin, "scripts/build_frontends.mjs"],
+                    cwd=khipu_dir,
+                )
             self.runner.run(
                 [self.uv, "sync", "--locked", "--python", "3.12"],
-                cwd=self.src_root / "khipu",
+                cwd=khipu_dir,
             )
 
     def _ensure_hf(self) -> None:
