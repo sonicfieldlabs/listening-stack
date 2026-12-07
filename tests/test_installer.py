@@ -455,6 +455,48 @@ class InstallerTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "unselected"):
                 installer._ensure_hf()
 
+    def test_khipu_state_loads_with_khipu_optional_component(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve() / "stack"
+            selection = self.selection(
+                root,
+                component="khipu",
+                provider="none",
+                install_system_dependencies=False,
+            )
+            installer = Installer(selection, Runner(quiet=True))
+            installer._make_directories()
+            env = installer._environment()
+            installer._write_state(env)
+            loaded = load_state(root)
+            self.assertEqual(loaded["profile"], "khipu")
+            self.assertEqual(loaded["optional_components"], ["khipu"])
+
+    def test_khipu_builds_frontends_before_uv_sync_when_dist_missing(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve() / "stack"
+            selection = self.selection(
+                root,
+                component="khipu",
+                provider="none",
+                install_system_dependencies=False,
+            )
+            runner = Runner(quiet=True)
+            installer = Installer(selection, runner)
+            khipu_dir = root / "src" / "khipu"
+            (khipu_dir / "scripts").mkdir(parents=True)
+            (khipu_dir / "scripts" / "build_frontends.mjs").write_text("// stub\n")
+            calls = []
+            with patch.object(
+                runner, "run", side_effect=lambda cmd, cwd=None, **kw: calls.append((cmd, cwd))
+            ):
+                installer._sync_applications()
+            khipu_calls = [cmd for cmd, cwd in calls if cwd == khipu_dir]
+            self.assertEqual(len(khipu_calls), 3)
+            self.assertIn("ci", khipu_calls[0])
+            self.assertIn("scripts/build_frontends.mjs", khipu_calls[1])
+            self.assertIn("sync", khipu_calls[2])
+
 
 if __name__ == "__main__":
     unittest.main()
