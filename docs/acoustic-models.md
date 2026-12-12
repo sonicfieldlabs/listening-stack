@@ -38,3 +38,55 @@ resident MOSS/Stable Audio memory or physical RAM usage.
 No cloud service or public deployment is configured. Model checkpoints and private evaluation
 recordings remain outside the repositories. The derived index can be rebuilt without editing
 original recordings or Auditums; stop indexing before changing its runtime files.
+
+
+## Local analysis development profiles
+
+The source checkouts also support a v2 deployment collection. Use this with
+compatible development owners. An older installed owner may only understand
+the original CLAP format above. The two formats can coexist.
+
+1. Choose a private directory outside the source tree. Prepare an isolated
+   Python 3.12 environment in `venv` with CPU Torch, torchaudio, Transformers,
+   NumPy, SciPy, soundfile and the selected encoders or judges. Freeze its
+   packages in `requirements.lock`. Supply a non-silent ten-second fixture
+   named `probe.wav`.
+2. Explicitly obtain and verify the pinned files listed in
+   `src/listening_stack/analysis.py`. Keep each model in a separate directory
+   under `bundles/<adapter>`, including its local configuration, processor
+   files and upstream README. DNSMOS uses the upstream LICENSE instead.
+   MuLan also requires the pinned `muq` and `xlm-roberta-base` directories.
+   MERT runs reviewed and hash-pinned Python code in a child process.
+3. Run the following command from the installer checkout. Set `ROOT` to
+   the private directory and `SOURCES` to the parent of the owner checkouts.
+   Omit the research flag and the last three adapters for a commercial setup.
+   Review all component terms separately before use.
+
+```sh
+PYTHONPATH=src python3 -m listening_stack.analysis --root "$ROOT" --sources "$SOURCES" \
+  --local-research clap-local dnsmos-p835 audiobox-aesthetics mert-95m muq muq-mulan
+```
+
+Each probe is offline and records an observed process peak, duration,
+fixture digest, worker revision and checkpoint hash. It checks numerical
+operation only. The peak excludes device memory outside process RSS.
+Keep generated manifests private because they resolve local files.
+Use separate roots for different usage permissions.
+
+4. For the chosen service process, set `AKOUSMATA_EMBEDDINGS_CONFIG` to
+   `$ROOT/embeddings.json` and `OIDA_JUDGES_CONFIG` to `$ROOT/judges.json`.
+   To use the qualified CLAP bundle in the original navigator, set
+   `AKOUSMATA_CLAP_CONFIG` to `$ROOT/clap-local-deployment.json`. Unset
+   the corresponding variables and restart the owner to deactivate.
+   Changing a worker, dependency lock or checkpoint requires requalification.
+5. Run `python3 scripts/check_analysis_offline.py --sources "$SOURCES"`
+   to check both source owners and the HTTP MCP handshake in temporary homes.
+
+The service processes share a per-user reservation directory. Use the same
+`LISTENINGSTACK_RESOURCE_DIR` override for each owner when customizing it.
+Default limits are 24,576 MiB in managed reservations, one model over
+6,144 MiB and a 60-second idle timeout. Explicit overrides use
+`LISTENINGSTACK_MODEL_BUDGET_MIB`, `LISTENINGSTACK_HEAVY_RESIDENTS` and
+`LISTENINGSTACK_MODEL_TTL_SECONDS`. Active jobs keep their reservations.
+Single-use workers exit after each request. Memory consumed by unrelated
+processes remains outside this accounting.

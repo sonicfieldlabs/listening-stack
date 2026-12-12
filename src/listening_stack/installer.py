@@ -102,6 +102,7 @@ def load_state(root: Path) -> Dict[str, object]:
                 "Listening Stack state has an invalid component set at %s" % path
             )
         expected_optional = (
+            ["germ", "khipu"] if canonical_profile == "integrated" else
             ["germ"]
             if canonical_profile == "full"
             else (["khipu"] if canonical_profile == "khipu" else [])
@@ -153,6 +154,8 @@ class Installer:
         return [MODELS[key] for key in self.selection.model_keys]
 
     def install(self) -> Dict[str, object]:
+        if self.profile == "integrated":
+            raise ValueError("Use the integrated installer with a reviewed --candidate snapshot")
         self._validate_selection()
         self._heading("Preparing installation root")
         self._make_directories()
@@ -262,6 +265,8 @@ class Installer:
             )
 
     def _validate_root(self) -> None:
+        if state_path(self.root).exists() and load_state(self.root).get("profile") == "integrated":
+            raise ValueError("Choose another root to preserve the integrated installation")
         anchor = Path(self.root.anchor)
         if self.root == anchor:
             raise ValueError("Refusing to use the filesystem root as an install root")
@@ -496,6 +501,10 @@ class Installer:
         )
         return commit or "planned"
 
+    def _build_khipu(self, directory: Path) -> None:
+        self.runner.run([executable("npm") or "npm", "ci", "--no-audit", "--no-fund"], cwd=directory)
+        self.runner.run([executable("node") or "node", "scripts/build_frontends.mjs"], cwd=directory)
+
     def _sync_applications(self) -> None:
         model_apps = {model.application for model in self.models}
         if profile_includes(self.profile, "oida"):
@@ -541,21 +550,10 @@ class Installer:
         if profile_includes(self.profile, "khipu"):
             khipu_dir = self.src_root / "khipu"
             build_frontends = khipu_dir / "scripts" / "build_frontends.mjs"
-            if build_frontends.is_file() and (
-                not (khipu_dir / "dist").is_dir()
-                or not (khipu_dir / "dist-artifact").is_dir()
-            ):
-                npm_bin = executable("npm") or "npm"
-                node_bin = executable("node") or "node"
-                if not (khipu_dir / "node_modules").is_dir():
-                    self.runner.run(
-                        [npm_bin, "ci", "--no-audit", "--no-fund"],
-                        cwd=khipu_dir,
-                    )
-                self.runner.run(
-                    [node_bin, "scripts/build_frontends.mjs"],
-                    cwd=khipu_dir,
-                )
+            if build_frontends.is_file():
+                # An existing build can belong to another source revision, lock or toolchain.
+                # Standalone installations use a full locked rebuild on every explicit install.
+                self._build_khipu(khipu_dir)
             self.runner.run(
                 [self.uv, "sync", "--locked", "--python", "3.12"],
                 cwd=khipu_dir,
@@ -716,6 +714,7 @@ class Installer:
                 }
             )
         if self.profile == "full":
+            environment["OIDA_GERM_OUTPUT_ROOT"] = str(germ_output)
             environment["OIDA_GERM_URL"] = "http://127.0.0.1:5178"
             environment["GERM_OIDA_URL"] = "http://127.0.0.1:8765"
         if profile_includes(self.profile, "khipu"):
@@ -724,6 +723,7 @@ class Installer:
                     "KHIPU_HOST": "127.0.0.1",
                     "KHIPU_PORT": "5288",
                     "KHIPU_WORKSPACES": str(self.root / "data" / "khipu"),
+                    "KHIPU_OWNER_OIDA": "http://127.0.0.1:8765",
                     "KHIPU_OIDA_URL": "http://127.0.0.1:8765",
                 }
             )

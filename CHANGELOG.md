@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- An explicitly selected [integrated local installation](docs/integrated.md)
+  verifies shared wheel identities and starts four services under Khipu.
+  Released profile pins remain unchanged.
+- The coordinated test command requires installed owners and Khipu with no
+  skipped cases. Real-time qualification records progress in a separate journal
+  for each 8-hour or 24-hour synthetic session.
+
 ## 0.10.0 — 2026-12-07
 
 - The default compatibility set moves to the v6 cohort: Oída 0.20.0, GERM 0.9.0,

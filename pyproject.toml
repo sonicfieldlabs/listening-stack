@@ -34,6 +34,10 @@ owner-test = [
   "akouo-contract==0.13.2",
 ]
 
+[tool.uv]
+# Source-only changes must invalidate a cached non-editable installer wheel.
+cache-keys = [{ file = "pyproject.toml" }, { file = "src/listening_stack/**/*.py" }, { file = "README.md" }]
+
 [tool.uv.sources]
 sonicfield-oida = { path = "vendor/sonicfield_oida-0.20.0-py3-none-any.whl" }
 akousma = { path = "vendor/akousma-0.11.2-py3-none-any.whl" }

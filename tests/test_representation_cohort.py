@@ -2,6 +2,7 @@
 from pathlib import Path
 import hashlib
 import json
+import os
 import struct
 
 import pytest
@@ -12,7 +13,11 @@ def test_installed_diagnostic_names_software_support_without_activation(tmp_path
     monkeypatch.chdir(tmp_path)
     report = installed_capabilities()
     assert report["state"] == "installed_software"
-    assert report["owners"] == {"sonicfield-oida":"0.20.0", "akousma":"0.11.2", "akousmata":"0.10.3", "akouo-contract":"0.13.2"}
+    from listening_stack.integrated import SHARED
+    expected = {"akousma": "0.11.2", "akousmata": "0.10.3", "akouo-contract": "0.13.2"}
+    if os.environ.get("LISTENING_STACK_TEST_PROFILE") == "integrated":
+        expected = SHARED
+    assert report["owners"] == {"sonicfield-oida": "0.20.0", **expected}
     assert set(report["execution"]["conventions"]) == {"text", "data", "morse", "notation", "glyphs", "code", "midi"}
     assert report["execution"]["output_forms"] == ["text"]
     assert report["execution"]["output_kinds"] == ["account", "work"]
