@@ -11,6 +11,7 @@ import math
 import os
 from pathlib import Path
 import platform
+import re
 import subprocess
 import tempfile
 import time
@@ -93,8 +94,22 @@ def write(path, data):
     tmp.replace(path)
 
 
-def qualify(root, sources, name, research=False):
+def encoder_id(value):
+    if (
+        not isinstance(value, str)
+        or value == "mock"
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.@-]{0,119}", value)
+    ):
+        raise ValueError("Invalid embedding deployment ID")
+    return value
+
+
+def qualify(root, sources, name, research=False, *, deployment_id=None):
     repo, revision, weight, sha, license, rate, dim = PINS[name]
+    if deployment_id is not None:
+        encoder_id(deployment_id)
+        if not dim:
+            raise ValueError("Only encoders accept an alternate deployment ID")
     noncommercial = "NC" in license
     if noncommercial and not research:
         raise ValueError("Noncommercial weights require --local-research")
@@ -112,7 +127,8 @@ def qualify(root, sources, name, research=False):
         muq = PINS["muq"]
         if (
             digest(model.parent / "muq" / muq[2]) != muq[3]
-            or digest(model.parent / "xlm-roberta-base/model.safetensors") != XLM["sha256"]
+            or digest(model.parent / "xlm-roberta-base/model.safetensors")
+            != XLM["sha256"]
         ):
             raise ValueError("Unverified MuLan companion")
         components.extend([dict(id=muq[0], revision=muq[1], sha256=muq[3]), XLM])
@@ -138,7 +154,9 @@ def qualify(root, sources, name, research=False):
             items.append({"text": "a ringing tone and intermittent noise"})
         if name == "muq-mulan":
             items.append({"text": "持续的音调和间歇的噪声"})
-        request = dict(adapter=name, model=str(model), companions=companions, items=items)
+        request = dict(
+            adapter=name, model=str(model), companions=companions, items=items
+        )
     else:
         request = dict(checkpoint=str(checkpoint), path=str(fixture), task=task)
     files = [worker, python.resolve(), lock, review]
@@ -171,7 +189,10 @@ def qualify(root, sources, name, research=False):
         elapsed = time.monotonic() - start
         value = json.loads((temp / "result.json").read_text())
     if dim:
-        if len(value["items"]) != len(items) or value["items"][0]["receipt"]["end_seconds"] != 10:
+        if (
+            len(value["items"]) != len(items)
+            or value["items"][0]["receipt"]["end_seconds"] != 10
+        ):
             raise ValueError("Expected complete fixture and all modalities")
         for row in value["items"]:
             if len(row["vector"]) != dim or not math.isclose(
@@ -186,7 +207,9 @@ def qualify(root, sources, name, research=False):
         ):
             raise ValueError("Invalid judge result")
         view = value
-    if view["source_sha256"] != digest(fixture) or any(digest(k) != v for k, v in hashes.items()):
+    if view["source_sha256"] != digest(fixture) or any(
+        digest(k) != v for k, v in hashes.items()
+    ):
         raise ValueError("Fixture or artifacts changed during validation")
     peak = value["peak_memory_mib"]
     receipt = root / (name + "-validation.json")
@@ -224,7 +247,8 @@ def qualify(root, sources, name, research=False):
         runtime_backend=backend,
         worker_env="local-analysis",
         license=license,
-        license_url=("https://github.com/" if dns else "https://huggingface.co/") + repo,
+        license_url=("https://github.com/" if dns else "https://huggingface.co/")
+        + repo,
         license_conditions="Local noncommercial research only, attribution required"
         if noncommercial
         else "Retain attribution and component notices",
@@ -239,7 +263,7 @@ def qualify(root, sources, name, research=False):
     )
     manifest = dict(
         contract="earworm/model-deployment/v2",
-        id=name,
+        id=deployment_id or name,
         adapter=name,
         owner="akousmata" if dim else "oida",
         capabilities=[task, "embed_text"] if dual else [task],
@@ -262,7 +286,11 @@ def qualify(root, sources, name, research=False):
                 for k, v in hashes.items()
                 if k.endswith(".json") and Path(k).parent == model
             }
-            | {"worker": digest(worker), "environment": digest(lock), "components": components}
+            | {
+                "worker": digest(worker),
+                "environment": digest(lock),
+                "components": components,
+            }
         )
         space = dict(
             model=repo,
@@ -294,16 +322,27 @@ def qualify(root, sources, name, research=False):
     return entry
 
 
-def profiles(root):
+def profiles(root, alternates=()):
     encoders, judges = {}, []
-    for name in PINS:
-        path = root / (name + "-deployment.json")
-        if path.is_file():
-            entry = json.loads(path.read_text())
-            if "space" in entry:
-                encoders[name] = str(path)
-            else:
-                judges.append(entry)
+    defaults = [root / (name + "-deployment.json") for name in PINS]
+    for path, required in [(p, False) for p in defaults] + [
+        (Path(p), True) for p in alternates
+    ]:
+        if not required and not path.is_file():
+            continue
+        entry = json.loads(path.read_text())
+        if "space" not in entry and not required:
+            judges.append(entry)
+            continue
+        manifest = entry["manifest"]
+        key = encoder_id(manifest["id"])
+        if (
+            "space" not in entry
+            or manifest.get("owner") != "akousmata"
+            or key in encoders
+        ):
+            raise ValueError("Expected a distinct, named embedding deployment")
+        encoders[key] = str(path.resolve())
     write(root / "embeddings.json", dict(deployments=encoders))
     write(root / "judges.json", dict(deployments=judges))
 
@@ -314,8 +353,20 @@ if __name__ == "__main__":
     parser.add_argument("--sources", type=Path, required=True)
     parser.add_argument("--local-research", action="store_true")
     parser.add_argument("models", nargs="+", choices=PINS)
+    parser.add_argument("--alternate", type=Path, action="append", default=[])
+    parser.add_argument(
+        "--deployment-id", help="Unique ID for one encoder in its own root"
+    )
     args = parser.parse_args()
+    if args.deployment_id is not None and len(args.models) != 1:
+        parser.error("--deployment-id requires one encoder")
     for name in args.models:
         print("Qualifying", name, PINS[name][4], flush=True)
-        qualify(args.root.resolve(), args.sources.resolve(), name, args.local_research)
-        profiles(args.root.resolve())
+        qualify(
+            args.root.resolve(),
+            args.sources.resolve(),
+            name,
+            args.local_research,
+            deployment_id=args.deployment_id,
+        )
+        profiles(args.root.resolve(), args.alternate)

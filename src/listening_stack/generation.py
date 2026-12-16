@@ -1,43 +1,157 @@
 """Admit an evaluated, pinned ACE-Step deployment without replacing Stable Audio."""
+
 from pathlib import Path
 import hashlib
 import json
 import subprocess
+from listening_stack.atomic import publish
 
-PIN='19671f406d603126926c1b7e2adc169acbcade22'
-RUNTIME='ca1e85fe9430179831e6bc6be790c332190a3866'
+PIN = "19671f406d603126926c1b7e2adc169acbcade22"
+RUNTIME = "ca1e85fe9430179831e6bc6be790c332190a3866"
 
 
 def sha(path):
-    with Path(path).open('rb') as stream:return hashlib.file_digest(stream,'sha256').hexdigest()
+    with Path(path).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def prepare(root:Path,germ:Path,evaluation:Path):
-    root,germ,evaluation=root.resolve(),germ.resolve(),evaluation.resolve()
-    upstream=json.loads((root/'upstream.json').read_text())
-    if upstream['revision']!=PIN or upstream['runtime_commit']!=RUNTIME:raise ValueError('Unreviewed ACE-Step revision')
-    if subprocess.check_output(['git','rev-parse','HEAD'],cwd=root/'upstream',text=True).strip()!=RUNTIME:raise ValueError('Runtime checkout changed')
-    worker=germ/'server/ace/worker.py';report=json.loads(evaluation.read_text());rows=report['rows']
-    if report['worker_sha256']!=sha(worker):raise ValueError('Worker differs from evaluation')
-    if len(rows)!=4 or {r['case'] for r in rows}!={'text','maximum','cover','repaint'} or not all(r['passed'] and r['wall_seconds']<300 for r in rows):raise ValueError('Required generation evaluations did not pass')
-    for entry in upstream['files']:
-        if entry.get('lfs') and sha(root/'checkpoints'/entry['rfilename'])!=entry['lfs']['sha256']:raise ValueError('Checkpoint hash mismatch')
-    review=json.loads((root/'license-review.json').read_text())
-    if review.get('status')!='reviewed':raise ValueError('Component review missing')
-    python=root/'.venv/bin/python'
-    site=Path(subprocess.check_output([str(python),'-c','import site;print(site.getsitepackages()[0])'],text=True).strip())
-    files=[worker,germ/'server/providers/ace_step_provider.py',germ/'server/ace/deployment.py',root/'requirements.lock',root/'upstream.json',root/'license-review.json',evaluation,python.resolve()]
-    files.append(germ/'server/deployment_validation.py')
-    files += [p for p in (root/'checkpoints').rglob('*') if p.is_file() and '.cache' not in p.parts and '__pycache__' not in p.parts]
-    for package in ['acestep','mlx','mlx_lm','torch','transformers','diffusers','tokenizers','torchaudio']:
-        files += [p for p in (site/package).rglob('*') if p.is_file() and '__pycache__' not in p.parts]
-    value=dict(status='admitted',model='acestep-v15-turbo',revision=PIN,runtime_commit=RUNTIME,python=str(python),checkpoints=str(root/'checkpoints'),evaluation_sha256=sha(evaluation),limits=dict(max_duration=30,max_job_seconds=300,concurrency=1,planner=False),measurements=rows,files={str(p):sha(p) for p in files})
-    target=root/'deployment.json';tmp=target.with_suffix('.tmp');tmp.write_text(json.dumps(value,indent=2));tmp.chmod(0o600);tmp.replace(target)
+def contract(germ):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "ace_contract", germ.resolve() / "server/ace/contract.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def render(root, germ, out):
+    import os
+    import time
+    from tempfile import TemporaryDirectory
+
+    c = contract(germ)
+    worker = germ / "server/ace/worker.py"
+    worker_hash = sha(worker)
+    env = {
+        key: os.environ[key] for key in ("PATH", "HOME", "TMPDIR") if key in os.environ
+    }
+    env.update(HF_HUB_OFFLINE="1", PYTHONDONTWRITEBYTECODE="1")
+    out.mkdir()
+    for name, mode, fields in c.cases(out):
+        parent = sha(out / "text.wav") if "input_audio_path" in fields else None
+        print("Rendering", name, flush=True)
+        with TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            req, receipt, audio = (
+                tmp / "request.json",
+                tmp / "receipt.json",
+                tmp / "output.wav",
+            )
+            req.write_text(
+                json.dumps(
+                    dict(
+                        checkpoints=str(root / "checkpoints"),
+                        output=str(audio),
+                        mode=mode,
+                        request=fields,
+                    )
+                )
+            )
+            start = time.monotonic()
+            subprocess.run(
+                [root / ".venv/bin/python", "-IB", worker, req, receipt],
+                cwd=tmp,
+                env=env,
+                check=True,
+                timeout=c.LIMITS["max_job_seconds"],
+            )
+            wall = time.monotonic() - start
+            if parent and parent != sha(out / "text.wav"):
+                raise ValueError("Parent changed")
+            result = json.loads(receipt.read_text())
+            if result["worker_sha256"] != worker_hash or sha(worker) != worker_hash:
+                raise ValueError("Worker changed")
+            row = dict(
+                case=name, mode=mode, request=fields, wall_seconds=wall, receipt=result
+            )
+            audio.replace(out / (name + ".wav"))
+            publish(out / (name + ".json"), json.dumps(row, indent=2).encode())
+            print(name, wall, result, flush=True)
+
+
+def checkout(root):
+    def git(*args):
+        return subprocess.check_output(
+            ["git", *args], cwd=root / "upstream", text=True
+        ).strip()
+
+    if git("rev-parse", "HEAD") != RUNTIME or git("status", "--porcelain"):
+        raise ValueError("Runtime checkout changed")
+
+
+def evaluate(root, germ):
+    root, germ = root.resolve(), germ.resolve()
+    checkout(root)
+    c = contract(germ)
+    before = c.runtime(root, germ)
+    out = root / "evaluation"
+    render(root, germ, out)
+    data, after = c.report(root, germ, out)
+    if before != after:
+        raise ValueError("Runtime changed during evaluation")
+    checkout(root)
+    target = out / "report.json"
+    publish(target, json.dumps(data, indent=2, allow_nan=False).encode())
     return target
 
 
-if __name__=='__main__':
+def prepare(root: Path, germ: Path, evaluation: Path):
+    root, germ, evaluation = root.resolve(), germ.resolve(), evaluation.resolve()
+    upstream = json.loads((root / "upstream.json").read_text())
+    if upstream["revision"] != PIN or upstream["runtime_commit"] != RUNTIME:
+        raise ValueError("Unreviewed ACE-Step revision")
+    worker = germ / "server/ace/worker.py"
+    data = json.loads(evaluation.read_text())
+    if data["worker_sha256"] != sha(worker):
+        raise ValueError("Worker differs from evaluation")
+    if len(data["rows"]) != 4:
+        raise ValueError("Required generation evaluations did not pass")
+    checkout(root)
+    value = contract(germ).admission(root, germ, evaluation)
+    target = root / "deployment.json"
+    publish(target, json.dumps(value, indent=2, allow_nan=False).encode())
+    return target
+
+
+def main():
     import argparse
-    parser=argparse.ArgumentParser(description=__doc__)
-    for key in ('root','germ','evaluation'):parser.add_argument('--'+key,type=Path,required=True)
-    args=parser.parse_args();print(prepare(args.root,args.germ,args.evaluation))
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "action", choices=["build", "evaluate", "prepare"], nargs="?", default="prepare"
+    )
+    for key in ("root", "germ", "evaluation", "source"):
+        parser.add_argument("--" + key, type=Path, required=key in ("root", "germ"))
+    args = parser.parse_args()
+    if args.action == "build":
+        from listening_stack.ace_build import build
+
+        if not args.source:
+            parser.error("build requires --source")
+        build(args.root, args.source, args.germ)
+    elif args.action == "evaluate":
+        print(evaluate(args.root, args.germ))
+    else:
+        print(
+            prepare(
+                args.root,
+                args.germ,
+                args.evaluation or args.root / "evaluation/report.json",
+            )
+        )
+
+
+if __name__ == "__main__":
+    main()

@@ -81,8 +81,8 @@ source inventory, installed payload checks and release checksums together.
 | Khipu | 0.15.1 with local changes | Supervisor, queue, sessions, owner requests and interface |
 | Oída | 0.20.0 with local changes | Listening, specialist evidence and processing requests |
 | GERM | 0.10.0 | Generation, evaluation, transformations and lineage |
-| Akousma from Earworm | 0.11.3 | Shared contracts and resource admission |
-| Akousmata | 0.10.4 | Storage, acoustic index and retrieval |
+| Akousma from Earworm | 0.11.4 | Shared contracts and resource admission |
+| Akousmata | 0.10.6 | Storage, acoustic index and retrieval |
 | AKOÚŌ contract | 0.13.2 | Packaged schemas, routing and representation contracts |
 
 This matrix describes the local selection. The default published profile
@@ -138,3 +138,14 @@ a physical phone, disconnection and storage recovery. Review the exact
 distribution artifacts and authorization for publication separately. Synthetic
 fixtures cannot establish listening quality, recording behavior on a phone or
 permission to release audio.
+
+### Independent encoder selections
+
+Qualify each revision in its own root with the offline analysis command.
+Use `--deployment-id` for a single encoder to give it a distinct name. Supply
+`--alternate /absolute/path/to/clap-local-deployment.json` once per additional
+qualified bundle when creating the primary profile. Keep both roots mounted.
+Duplicate IDs fail before either profile is written. The generated
+`embeddings.json` is the optional collection for `AKOUSMATA_EMBEDDINGS_CONFIG`.
+It does not replace the default setting. Akousmata rechecks each deployment
+and reports any unavailable selection to the operator.

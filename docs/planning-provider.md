@@ -45,3 +45,17 @@ or qualify a model. Use a separate manifest and private token for the candidate;
 leave the existing service configuration unchanged. Rebind worker paths only
 after confirming exact bytes against the retained evaluation, then verify the
 complete selected artifact/runtime inventory before inference.
+
+## Check a candidate configuration
+
+Run `listening-stack doctor --stack-config /absolute/path/to/stack.toml --json`
+on a trusted local configuration. This scoped check reads only the planner settings
+and artifacts. It verifies the loopback port, private credential permissions, runtime
+and model files, component review, evaluated worker, gateway and admitted task families.
+It can read several gigabytes. The check starts no process and makes no network request.
+A disabled planner reports informational status. A missing or inconsistent selection fails.
+Run the normal Doctor separately for the rest of an installed stack.
+
+Keep the gateway credential private. After moving a checkpoint or changing a runtime,
+recheck the exact artifacts and run a bounded operation through the candidate gateway.
+Preserve any failed families as unavailable. Existing saved selections must not be rewritten.

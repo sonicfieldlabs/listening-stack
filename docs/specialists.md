@@ -64,3 +64,5 @@ Keep environments, weights, source pins and validation receipts in a private bun
 Domain evaluation remains explicit: labels are uncalibrated hypotheses; beat/downbeat
 candidates are fallible; this admission establishes bounded local operation and the tested
 abstentions, not general recognition accuracy or musical validity.
+
+See [offline Omni 3B provisioning](omni.md) for the separate research-only workflow.

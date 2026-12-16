@@ -38,3 +38,19 @@ def test_task_families_are_admitted_separately():
     assert not result['routing']['admitted'] and result['routing']['passed'] == 8
     # A family that was not evaluated is not admitted.
     assert admit_families(planning)['inquiry'] == dict(passed=0, total=0, admitted=False)
+
+
+def test_optional_planner_diagnostic(tmp_path):
+    from listening_stack.planner_check import diagnose
+    config=tmp_path/"stack.toml"
+    config.write_text('[ports]\nkhipu=5288\n')
+    assert diagnose(config)["checks"][0]["status"]=="info"
+    for raw in ['planner_checkout="/missing"', '[ports]\nplanner=5194', 'planning_config="/missing"', 'ports = false','broken[']:
+        config.write_text(raw)
+        assert not diagnose(config)["ok"]
+    bad=tmp_path/"partial.json"
+    config.write_text(f'planning_config="{bad}"\n[ports]\nplanner=5194\n')
+    for raw in ['{','{}','{"token_file":"private-value"}','{"base_url":"http://other.invalid"}']:
+        bad.write_text(raw)
+        result=diagnose(config)
+        assert not result["ok"] and "private-value" not in str(result)

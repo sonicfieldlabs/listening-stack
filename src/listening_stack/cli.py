@@ -108,6 +108,7 @@ def build_parser() -> argparse.ArgumentParser:
         "doctor", help="Check dependencies, sources, models, and gateways."
     )
     doctor.add_argument("--root", type=Path, default=DEFAULT_ROOT)
+    doctor.add_argument("--stack-config", type=Path, help="Check only the optional planner in this trusted Khipu TOML")
     doctor.add_argument("--json", action="store_true")
 
     for name, help_text in (
@@ -556,7 +557,11 @@ def _models(args: argparse.Namespace) -> None:
 
 
 def _doctor(args: argparse.Namespace) -> None:
-    result = run_doctor(args.root.expanduser().resolve())
+    if getattr(args,"stack_config",None):
+        from .planner_check import diagnose
+        result=diagnose(args.stack_config.expanduser())
+    else:
+        result = run_doctor(args.root.expanduser().resolve())
     if args.json:
         print(json.dumps(result, indent=2, ensure_ascii=False))
         if not result["ok"]:

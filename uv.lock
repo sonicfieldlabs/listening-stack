@@ -1209,6 +1209,9 @@ version = "0.10.0"
 source = { editable = "." }
 
 [package.optional-dependencies]
+ace-build = [
+    { name = "packaging" },
+]
 owner-test = [
     { name = "akouo-contract" },
     { name = "akousma" },
@@ -1218,6 +1221,7 @@ owner-test = [
     { name = "sonicfield-oida", marker = "python_full_version >= '3.12'" },
 ]
 test = [
+    { name = "packaging" },
     { name = "pytest" },
 ]
 
@@ -1227,11 +1231,13 @@ requires-dist = [
     { name = "akousma", marker = "extra == 'owner-test'", path = "vendor/akousma-0.11.2-py3-none-any.whl" },
     { name = "akousmata", marker = "extra == 'owner-test'", path = "vendor/akousmata-0.10.3-py3-none-any.whl" },
     { name = "opentelemetry-api", marker = "python_full_version >= '3.12' and extra == 'owner-test'", specifier = ">=1.45.1,<2" },
+    { name = "packaging", marker = "extra == 'ace-build'", specifier = ">=24" },
+    { name = "packaging", marker = "extra == 'test'", specifier = ">=24" },
     { name = "pytest", marker = "extra == 'owner-test'", specifier = ">=8" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=8" },
     { name = "sonicfield-oida", marker = "python_full_version >= '3.12' and extra == 'owner-test'", path = "vendor/sonicfield_oida-0.20.0-py3-none-any.whl" },
 ]
-provides-extras = ["test", "owner-test"]
+provides-extras = ["ace-build", "test", "owner-test"]
 
 [[package]]
 name = "sonicfield-oida"
