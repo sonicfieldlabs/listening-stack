@@ -36,6 +36,10 @@ Sonic Field context, explicitly selected local passages and bounded return
 recipes. Its core/full profiles require exact unpublished wheel manifests and
 report installed declarations without reading sources or activating owners.
 
+For a reviewed local snapshot with Khipu, Oída, GERM and Akousmata under
+one supervisor, see [Integrated local qualification](docs/integrated.md).
+The published profiles keep their existing compatibility pins.
+
 ## Quick Start
 
 Run the interactive assistant:

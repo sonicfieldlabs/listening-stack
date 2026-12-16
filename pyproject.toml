@@ -24,7 +24,8 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=8"]
+ace-build = ["packaging>=24"]
+test = ["pytest>=8", "packaging>=24"]
 owner-test = [
   "pytest>=8",
   "opentelemetry-api>=1.45.1,<2; python_version >= '3.12'",
@@ -33,6 +34,10 @@ owner-test = [
   "akousmata==0.10.3",
   "akouo-contract==0.13.2",
 ]
+
+[tool.uv]
+# Source-only changes must invalidate a cached non-editable installer wheel.
+cache-keys = [{ file = "pyproject.toml" }, { file = "src/listening_stack/**/*.py" }, { file = "src/listening_stack/omni-requirements.txt" }, { file = "README.md" }]
 
 [tool.uv.sources]
 sonicfield-oida = { path = "vendor/sonicfield_oida-0.20.0-py3-none-any.whl" }

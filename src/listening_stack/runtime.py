@@ -31,6 +31,9 @@ def status(root: Path, target: str = "all") -> Dict[str, object]:
     _validate_target(target)
     state = load_state(root)
     component = normalize_profile(str(state.get("profile") or state["component"]))
+    if component == "integrated":
+        from .integrated import supervise
+        return supervise(root, "status", target, state)
     environment = _environment(state)
     result: Dict[str, object] = {"root": str(root), "component": component}
     if target in {"all", "oida"} and profile_includes(component, "oida"):
@@ -47,6 +50,9 @@ def start(
     runner = runner or Runner()
     state = load_state(root)
     component = normalize_profile(str(state.get("profile") or state["component"]))
+    if component == "integrated":
+        from .integrated import supervise
+        return supervise(root, "start", target, state)
     environment = _environment(state)
     uv = executable("uv") or "uv"
     oida_health = _health_url(environment, "OIDA")
@@ -142,6 +148,9 @@ def stop(
     runner = runner or Runner()
     state = load_state(root)
     component = normalize_profile(str(state.get("profile") or state["component"]))
+    if component == "integrated":
+        from .integrated import supervise
+        return supervise(root, "stop", target, state)
     environment = _environment(state)
     uv = executable("uv") or "uv"
     oida_health = _health_url(environment, "OIDA")

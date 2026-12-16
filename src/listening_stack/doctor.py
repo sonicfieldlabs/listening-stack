@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import stat
 import subprocess
@@ -121,6 +122,8 @@ def run_doctor(root: Path) -> Dict[str, object]:
             "%s (%s)" % (component, ", ".join(source_keys(component))),
         )
     )
+    if component == "integrated":
+        return _integrated_checks(root, state, checks)
     if profile_includes(component, "oida"):
         recorded_contracts = state.get("contracts")
         contract_set_matches = (
@@ -743,33 +746,102 @@ def _check_khipu_contracts_state(state: Mapping[str, object]) -> Check:
     )
 
 
-def _check_khipu_runtime_contract(base_url: str) -> Check | None:
-    """Verify a running local Khipu gateway's /runtime.json contract when reachable."""
+def _integrated_checks(root, state, checks):
+    from .integrated import SERVICES, managed_ports, verify_install
+
+    try:
+        config = root / ".listening-stack" / "stack.toml"
+        checks.append(_check_private_file("stack.toml", config))
+        ports = managed_ports(root)
+        identity = verify_install(root, state)
+        checks.append(Check("integrated:sources", "pass", "Verified local source inventory, locks, dependencies and both readers"))
+        running = runtime_status(root)
+        alive = {p["name"] for p in running["processes"] if p["owned_alive"]}
+        if not alive:
+            checks.append(Check("integrated:services", "info", "Stopped. Live runtime was not checked."))
+        elif not set(SERVICES) <= alive or not running.get("active"):
+            checks.append(Check("integrated:services", "fail", "Incomplete managed process group or workspace"))
+        else:
+            checks.append(_check_khipu_runtime_contract(
+                f"http://127.0.0.1:{ports['khipu']}", identity, running["active"]
+            ))
+            for name in ("akousmata", "oida", "germ"):
+                checks.append(_check_managed_owner(name, ports[name], running))
+        return _result(checks, running)
+    except (KeyError, OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError) as exc:
+        checks.append(Check("integrated:installation", "fail", str(exc)))
+        return _result(checks, {})
+
+
+def _check_managed_owner(name, port, running):
+    active = running["active"]
+    binding = running.get("expected_bindings", {}).get(name)
+    expected = {
+        "contract": "centaur/owner-identity/v1",
+        "owner": name,
+        "mode": "workspace",
+        "workspace_id": active["id"],
+        "generation": active["generation"],
+        "binding": binding,
+    }
+    try:
+        result = _fetch_local_json(f"http://127.0.0.1:{port}", "/owner/identity")
+    except (OSError, ValueError):
+        return Check("contract:" + name, "fail", "Owner identity unavailable")
+    if (not binding or not isinstance(result, dict)
+            or any(result.get(k) != v for k, v in expected.items())):
+        return Check("contract:" + name, "fail", "Workspace, generation or storage binding mismatch")
+    return Check("contract:" + name, "pass", "Verified active workspace and storage binding")
+
+
+def _check_khipu_runtime_contract(base_url: str, expected=None, workspace=None) -> Check:
+    """A responding gateway must identify itself. An optional stopped one is informational."""
+    def fail(message):
+        return Check("contract:khipu-runtime", "fail", message)
+
     try:
         payload = _fetch_local_json(base_url, "/runtime.json")
-    except (HTTPError, URLError, TimeoutError, ValueError, OSError):
-        return Check(
-            "gateway:khipu",
-            "info",
-            "not running at %s" % base_url,
-            "Start Khipu from the installed checkout when ready.",
-        )
+    except (HTTPError, ValueError):
+        return fail("Invalid Khipu runtime response")
+    except (URLError, TimeoutError, OSError):
+        return Check("gateway:khipu", "fail" if expected else "info", "Khipu unavailable at " + base_url)
     if not isinstance(payload, dict):
-        return Check("contract:khipu-runtime", "fail", "Khipu /runtime.json is not a JSON object")
-    reported = str(payload.get("contract") or "")
-    expected_contract = KHIPU_CONTRACTS["runtime"]
-    if reported and reported != expected_contract:
-        return Check(
-            "contract:khipu-runtime",
-            "fail",
-            "Khipu reports %s instead of %s" % (reported, expected_contract),
-        )
-    version = str(payload.get("version") or "unknown")
-    return Check(
-        "contract:khipu-runtime",
-        "pass",
-        "Khipu runtime reachable at %s (version %s)" % (base_url, version),
-    )
+        return fail("Expected a Khipu runtime object")
+    identity = payload.get("identity")
+    if identity is None and not expected and payload.get("contract") == KHIPU_CONTRACTS["runtime"]:
+        version = payload.get("version")
+        if version != REPOSITORIES["khipu"].version:
+            return fail("Missing or incompatible legacy Khipu version")
+        return Check("contract:khipu-runtime", "pass", f"Khipu {version} (legacy contract only)")
+    if not isinstance(identity, dict) or identity.get("contract") != "centaur/runtime-identity/v1" or identity.get("service") != "khipu":
+        return fail("Missing or incompatible Khipu runtime identity")
+    if "contract" in payload and payload["contract"] != KHIPU_CONTRACTS["runtime"]:
+        return fail("Conflicting runtime contracts")
+    version = identity.get("source_version")
+    versions = identity.get("distribution_versions")
+    required = (expected or {}).get("versions") or {
+        "akousma": REPOSITORIES["earworm"].distribution_version,
+        "akousmata": REPOSITORIES["akousmata"].distribution_version,
+        "akouo-contract": REPOSITORIES["akouo"].distribution_version,
+    }
+    if (version != (expected or {}).get("version", REPOSITORIES["khipu"].version)
+            or not isinstance(versions, dict) or versions.get("sonicfield-khipu") != version
+            or any(versions.get(k) != v for k, v in required.items())
+            or _nested_value(identity, "local_packages", "status") != "verified"):
+        return fail("Unverified or incompatible installed Khipu packages")
+    if not re.fullmatch("[0-9a-f]{64}", str(identity.get("source_sha256", ""))):
+        return fail("Missing Khipu source digest")
+    if _nested_value(payload, "served_artifact", "status") != "verified":
+        return fail("Khipu frontend bytes are unverified")
+    if expected and (identity["source_sha256"] != expected["source_sha256"]
+                     or _nested_value(payload, "served_artifact", "inputs_sha256") != expected["inputs_sha256"]):
+        return fail("Running source or frontend differs from the installed selection")
+    if workspace is not None and (payload.get("owner_controls") is not True
+            or payload.get("workspace_mode") != "workspace"
+            or any(not workspace.get(k) or _nested_value(payload, "workspace", k) != workspace[k]
+                   for k in ("id", "generation"))):
+        return fail("Khipu owner controls or active workspace generation mismatch")
+    return Check("contract:khipu-runtime", "pass", f"Khipu {version} verified at {base_url}")
 
 
 def _check_germ_interoperability(state: Mapping[str, object]) -> Check:

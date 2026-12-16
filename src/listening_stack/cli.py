@@ -52,9 +52,10 @@ def build_parser() -> argparse.ArgumentParser:
     install = subparsers.add_parser("install", help="Run the installation assistant.")
     install.add_argument(
         "--component",
-        choices=["core", "full", "germ", "khipu", "oida"],
+        choices=["core", "full", "germ", "khipu", "integrated", "oida"],
         help="Install profile. `khipu` adds Khipu to the core; `oida` is an alias for `core`.",
     )
+    install.add_argument("--candidate", type=Path, help="Reviewed local source snapshot for --component integrated.")
     model_selection = install.add_mutually_exclusive_group()
     model_selection.add_argument(
         "--models",
@@ -107,6 +108,7 @@ def build_parser() -> argparse.ArgumentParser:
         "doctor", help="Check dependencies, sources, models, and gateways."
     )
     doctor.add_argument("--root", type=Path, default=DEFAULT_ROOT)
+    doctor.add_argument("--stack-config", type=Path, help="Check only the optional planner in this trusted Khipu TOML")
     doctor.add_argument("--json", action="store_true")
 
     for name, help_text in (
@@ -174,6 +176,18 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
 
 
 def _install(args: argparse.Namespace) -> None:
+    if args.component == "integrated":
+        from .integrated import install_candidate
+        if (not args.candidate or args.models not in (None, "none") or args.integration
+                or args.provider not in ("mock", "auto")):
+            raise ValueError("The integrated profile requires --candidate and installs local stub/mock services without downloads of models or host adapters.")
+        root = args.root.expanduser().resolve()
+        _emit(install_candidate(args.candidate, root, Runner(dry_run=args.dry_run)), True)
+        if args.start and not args.dry_run:
+            _emit(start_runtime(root), True)
+        return
+    if args.candidate:
+        raise ValueError("--candidate requires --component integrated")
     _banner()
     interactive = not args.yes and sys.stdin.isatty()
     if args.component:
@@ -543,7 +557,11 @@ def _models(args: argparse.Namespace) -> None:
 
 
 def _doctor(args: argparse.Namespace) -> None:
-    result = run_doctor(args.root.expanduser().resolve())
+    if getattr(args,"stack_config",None):
+        from .planner_check import diagnose
+        result=diagnose(args.stack_config.expanduser())
+    else:
+        result = run_doctor(args.root.expanduser().resolve())
     if args.json:
         print(json.dumps(result, indent=2, ensure_ascii=False))
         if not result["ok"]:

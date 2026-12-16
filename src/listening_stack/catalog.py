@@ -399,6 +399,7 @@ RUNTIME_RESERVE_GB: Mapping[str, int] = {
     "germ": 9,
     "khipu": 8,
     "full": 14,
+    "integrated": 16,
 }
 
 
@@ -406,13 +407,15 @@ def normalize_profile(profile: str) -> str:
     """Return the canonical install profile, retaining the old Oída alias."""
     if profile == "oida":
         return "core"
-    if profile in {"core", "germ", "full", "khipu"}:
+    if profile in {"core", "germ", "full", "khipu", "integrated"}:
         return profile
-    raise ValueError("profile must be core, germ, full, or khipu")
+    raise ValueError("profile must be core, germ, full, khipu, or integrated")
 
 
 def profile_includes(profile: str, application: str) -> bool:
     canonical = normalize_profile(profile)
+    if canonical == "integrated" and application in {"oida", "germ", "khipu"}:
+        return True
     if application == "oida":
         return canonical in {"core", "full", "khipu"}
     if application == "germ":
@@ -424,6 +427,8 @@ def profile_includes(profile: str, application: str) -> bool:
 
 def source_keys(component: str) -> Tuple[str, ...]:
     profile = normalize_profile(component)
+    if profile == "integrated":
+        return CORE_SOURCE_KEYS + GERM_SOURCE_KEYS + KHIPU_SOURCE_KEYS
     if profile == "core":
         return CORE_SOURCE_KEYS
     if profile == "germ":

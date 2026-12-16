@@ -24,13 +24,53 @@ OWNER_TESTS = (
 OWNERS = ("oida", "akousma", "akousmata_app", "akouo_contract")
 
 
+KHIPU_TESTS = (
+    "tests/test_inscriptions.py",
+    "tests/test_c1_owner_boundaries.py",
+    "tests/test_eco_bridge.py",
+    "tests/test_train_owner_cohort.py",
+)
+
+
+class RequiredModules:
+    """Keep absolute paths because pytest can omit the class name outside its root."""
+
+    def __init__(self, paths):
+        self.missing = {Path(path).resolve() for path in paths}
+
+    def pytest_runtest_makereport(self, item, call):
+        if call.when == "call" and call.excinfo is None:
+            self.missing.discard(item.path.resolve())
+
+    def check(self, report):
+        skipped = report.findall(".//skipped")
+        if not report.findall(".//testcase") or skipped or self.missing:
+            raise RuntimeError(
+                "Expected every selected module and zero skips. "
+                f"Missing modules: {sorted(self.missing)}. Skips: {len(skipped)}"
+            )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("scope", choices=("unit", "owners", "research"))
+    parser.add_argument("scope", choices=("unit", "owners", "research", "integrated"))
     parser.add_argument("--junitxml", required=True)
+    parser.add_argument(
+        "--khipu-root", type=Path, help="Matching Khipu source snapshot with tests"
+    )
     args = parser.parse_args()
+    if args.scope == "integrated":
+        if not args.khipu_root:
+            parser.error("integrated requires --khipu-root")
+        os.environ["LISTENING_STACK_TEST_PROFILE"] = "integrated"
+        os.environ["LISTENING_STACK_REQUIRE_RESEARCH"] = "1"
+        os.environ.pop("PYTEST_ADDOPTS", None)
+    elif args.khipu_root:
+        parser.error("--khipu-root only applies to integrated")
     prefix = Path(sys.prefix).resolve()
     modules = {"listening_stack": listening_stack}
+    if args.scope == "integrated":
+        modules["khipu"] = importlib.import_module("khipu")
     for name in OWNERS:
         if args.scope == "unit":
             if importlib.util.find_spec(name) is not None:
@@ -44,7 +84,10 @@ def main():
         if not Path(module.__file__).resolve().is_relative_to(prefix):
             raise RuntimeError("Expected an installed package: " + name)
     root = Path(__file__).resolve().parents[1]
-    if args.scope == "research":
+    if args.scope == "integrated":
+        selection = [str(root / path) for path in OWNER_TESTS]
+        selection.extend(str(args.khipu_root.resolve() / path) for path in KHIPU_TESTS)
+    elif args.scope == "research":
         os.environ["LISTENING_STACK_REQUIRE_RESEARCH"] = "1"
         selection = [str(root / path) for path in OWNER_TESTS if "cohort" in path]
     else:
@@ -56,8 +99,20 @@ def main():
                 *["--ignore=" + str(root / path) for path in OWNER_TESTS],
             ]
         )
+    required = (
+        RequiredModules(selection) if args.scope in ("research", "integrated") else None
+    )
     result = pytest.main(
-        ["-q", "-ra", "-p", "no:cacheprovider", *selection, "--junitxml", args.junitxml]
+        [
+            "-q",
+            "-ra",
+            "-p",
+            "no:cacheprovider",
+            *selection,
+            "--junitxml",
+            args.junitxml,
+        ],
+        plugins=[required] if required else [],
     )
     for name, module in tuple(sys.modules.items()):
         if any(
@@ -66,12 +121,8 @@ def main():
             path = getattr(module, "__file__", None)
             if path and not Path(path).resolve().is_relative_to(prefix):
                 raise RuntimeError("Tests escaped to sibling source: " + name)
-    if args.scope == "research" and result == 0:
-        report = ET.parse(args.junitxml)
-        if report.findall(".//skipped") or not report.findall(".//testcase"):
-            raise RuntimeError(
-                "Research cohort must collect tests and finish with zero skips"
-            )
+    if required and result == 0:
+        required.check(ET.parse(args.junitxml))
     return result
 
 

@@ -53,9 +53,9 @@ def inspect(source):
 def prepare(root, output, owners=OWNERS):
     root, output = Path(root).resolve(), Path(output).absolute()
     owners = tuple(owners)
-    if not owners or len(set(owners)) != len(owners) or any(owner not in OWNERS for owner in owners):
+    if not owners or len(set(owners)) != len(owners) or any(owner not in OWNERS + ("khipu",) for owner in owners):
         raise ValueError("Choose distinct supported public owners")
-    if output.exists() or output.is_symlink() or any(output.resolve().is_relative_to(root / owner) for owner in OWNERS):
+    if output.exists() or output.is_symlink() or any(output.resolve().is_relative_to(root / owner) for owner in OWNERS + ("khipu",)):
         raise ValueError("Fresh destination outside owner checkouts required")
     if any((parent / ".git").exists() for parent in output.resolve().parents):
         raise ValueError("Fresh destination outside owner checkouts required")
@@ -95,6 +95,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--owners", nargs="+", choices=OWNERS, default=OWNERS)
+    parser.add_argument("--owners", nargs="+", choices=OWNERS + ("khipu",), default=OWNERS)
     args = parser.parse_args()
     print(json.dumps(prepare(args.root, args.output, args.owners)))

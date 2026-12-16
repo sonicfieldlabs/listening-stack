@@ -11,6 +11,8 @@ import subprocess
 import time
 import argparse
 
+from listening_stack.atomic import publish
+
 PINS = {
     "tag_events": {
         "adapter": "efficientat-mn04",
@@ -30,7 +32,8 @@ PINS = {
 
 
 def sha(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    with Path(path).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def source_component(repository, revision):
@@ -185,10 +188,7 @@ def prepare(root: Path, oida: Path, fixtures: Path):
             )
         )
     destination = root / "deployments.json"
-    temporary = root / "deployments.json.tmp"
-    temporary.write_text(json.dumps(dict(deployments=entries), indent=2) + "\n")
-    temporary.chmod(0o600)
-    temporary.replace(destination)
+    publish(destination, (json.dumps(dict(deployments=entries), indent=2) + "\n").encode())
     return destination
 
 
