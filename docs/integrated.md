@@ -82,7 +82,7 @@ source inventory, installed payload checks and release checksums together.
 | Oída | 0.20.0 with local changes | Listening, specialist evidence and processing requests |
 | GERM | 0.10.0 | Generation, evaluation, transformations and lineage |
 | Akousma from Earworm | 0.11.4 | Shared contracts and resource admission |
-| Akousmata | 0.10.6 | Storage, acoustic index and retrieval |
+| Akousmata | 0.10.7 | Storage, acoustic index and retrieval |
 | AKOÚŌ contract | 0.13.2 | Packaged schemas, routing and representation contracts |
 
 This matrix describes the local selection. The default published profile

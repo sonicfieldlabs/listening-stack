@@ -22,7 +22,7 @@ from .installer import (
 
 SERVICES = ("akousmata", "oida", "germ", "khipu")
 PORTS = {"khipu": 5188, "oida": 8765, "germ": 5178, "akousmata": 8766}
-SHARED = {"akousma": "0.11.4", "akousmata": "0.10.6", "akouo-contract": "0.13.2"}
+SHARED = {"akousma": "0.11.4", "akousmata": "0.10.7", "akouo-contract": "0.13.2"}
 
 
 def sha(data):
