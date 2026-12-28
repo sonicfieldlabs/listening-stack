@@ -422,3 +422,40 @@ def test_changed_snapshot_cannot_reverse_revocation(archive_store):
         restore(grant, archive_store)
     with akousma.AkousmataStore(archive_store) as store:
         assert store.read_auditum_bytes(first["genesis_id"]) == revoked.read_bytes()
+
+
+def test_second_restore_keeps_overlays_after_locator_quarantine(tmp_path, archive_store):
+    import akousma
+
+    first_archive = tmp_path / "first.auditum"
+    second_archive = tmp_path / "second.auditum"
+    with akousma.AkousmataStore(tmp_path / "source") as source:
+        rid = source.put(akousma.new_akousma(
+            audio={"asset_id": "capture", "uri": "file:///source-only.wav"},
+            originating_app="oida", summary="original",
+        ))
+        first = source.append_overlay(rid, kind="summary_rename", payload={"summary": "first view"})
+        first_archive.write_bytes(source.export_record_as_auditum(rid, include_audio=False))
+    initial = restore(first_archive, archive_store)
+    assert initial["outcome"] == "imported"
+    with akousma.AkousmataStore(archive_store) as middle:
+        quarantined = middle.get(rid)
+        assert "uri" not in quarantined["audio"]
+        assert middle.record_sha256(rid) != first["target_record_sha256"]
+        assert middle.list_overlays(rid) == [first]
+        assert middle.effective_record(rid)["summary"] == "first view"
+        amended = middle.append_overlay(rid, kind="summary_rename", payload={"summary": "second view"})
+        assert amended["parent_overlay_ids"] == [first["overlay_id"]]
+        second_archive.write_bytes(middle.export_record_as_auditum(rid, include_audio=False))
+
+    destination = tmp_path / "destination"
+    with akousma.AkousmataStore(destination):
+        pass
+    second = restore(second_archive, destination)
+    assert second["outcome"] == "imported"
+    assert second["import_receipt"]["contract"] == initial["import_receipt"]["contract"]
+    assert restore(second_archive, destination)["outcome"] == "reused"
+    with akousma.AkousmataStore(destination) as final:
+        assert final.get(rid) == quarantined
+        assert akousma.topological_overlays(final.list_overlays(rid)) == [first, amended]
+        assert final.effective_record(rid)["summary"] == "second view"
