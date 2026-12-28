@@ -131,9 +131,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     integrate.add_argument("--root", type=Path, default=DEFAULT_ROOT)
     integrate.add_argument("--dry-run", action="store_true")
-    restore = subparsers.add_parser("restore-memory", help="Restore a verified bundle through the current store and revocation ledger.")
+    restore = subparsers.add_parser(
+        "restore-memory",
+        help="Restore a verified bundle or .auditum archive through the current store and revocation ledger.",
+    )
     restore.add_argument("bundle", type=Path)
     restore.add_argument("--store", type=Path, required=True)
+    restore.add_argument(
+        "--archive-only",
+        action="store_true",
+        help="Index a verified .auditum archive without admitting its canonical akousma record.",
+    )
+    restore.add_argument(
+        "--verify-signatures",
+        action="store_true",
+        help="Verify cryptographic signatures on .auditum archives.",
+    )
     return parser
 
 
@@ -165,7 +178,15 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
             )
         elif command == "restore-memory":
             from .memory_restore import restore
-            _emit(restore(args.bundle, args.store), True)
+            _emit(
+                restore(
+                    args.bundle,
+                    args.store,
+                    verify_signatures=args.verify_signatures,
+                    archive_only=args.archive_only,
+                ),
+                True,
+            )
         elif command == "integrate":
             _integrate(args)
         else:

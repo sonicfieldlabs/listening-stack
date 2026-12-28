@@ -41,7 +41,25 @@ audio needs prior host approval for the exact archive. A sender's declaration
 alone does not authorize playback or import. Spectral material also requires
 the local retention adapter and a current grant.
 
-The result reports `reused` for identical archive bytes and `updated` for an
-accepted successor with the same genesis. A stale snapshot cannot replace
-known cuts or revocations. The historical installer wheels remain pinned and
-do not provide this reader.
+The result reports `projection`, `archive_only`, `reused` for identical archive
+bytes, and `updated` for an accepted successor with the same genesis. A stale
+snapshot cannot replace known cuts or revocations. The historical installer
+wheels remain pinned and do not provide this reader.
+
+Optional flags for `.auditum` archives:
+
+- `--verify-signatures`: cryptographically verify Ed25519 signatures carried by
+  the `.auditum` archive fail-closed (refused for legacy `.zip` bundles).
+- `--archive-only`: verify and index the `.auditum` archive in `auditum_records`
+  without admitting its canonical akousma record into `akousmata`, while still
+  enforcing forgetting non-resurrection and cut/revocation monotonicity (refused
+  for legacy `.zip` bundles).
+
+When restoring a valid projected SFL `.auditum` archive (`projection` in
+`redacted`, `thin`, or `absent`) whose `owner_local` disclosures or unapproved
+offloaded features were stripped during projection, full canonical legacy-digest
+reconstruction cannot succeed. `restore-memory` automatically indexes the
+verified archive in archive-only mode (`archive_only: true`, reporting the
+archive `projection`) instead of failing, while still failing closed on
+tampered or corrupted `full` archives, forged non-full archives without stripped
+fields, and any forgotten identity.

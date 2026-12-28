@@ -132,6 +132,51 @@ class CliTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, 1)
         self.assertIn('"ok": false', output.getvalue())
 
+    def test_restore_memory_cli_forwards_default_and_auditum_flags(self):
+        bundle = Path("/tmp/sample.auditum")
+        store = Path("/tmp/current-store")
+        expected = {
+            "contract": "listening-stack/memory-restore/v1",
+            "source_format": "auditum/1",
+            "projection": "redacted",
+            "archive_only": True,
+            "outcome": "imported",
+        }
+        output = StringIO()
+        with (
+            patch(
+                "listening_stack.memory_restore.restore", return_value=expected
+            ) as mocked,
+            redirect_stdout(output),
+        ):
+            main(["restore-memory", str(bundle), "--store", str(store)])
+        mocked.assert_called_once_with(
+            bundle, store, verify_signatures=False, archive_only=False
+        )
+        self.assertIn('"projection": "redacted"', output.getvalue())
+
+        output_flags = StringIO()
+        with (
+            patch(
+                "listening_stack.memory_restore.restore", return_value=expected
+            ) as mocked_flags,
+            redirect_stdout(output_flags),
+        ):
+            main(
+                [
+                    "restore-memory",
+                    str(bundle),
+                    "--store",
+                    str(store),
+                    "--archive-only",
+                    "--verify-signatures",
+                ]
+            )
+        mocked_flags.assert_called_once_with(
+            bundle, store, verify_signatures=True, archive_only=True
+        )
+        self.assertIn('"archive_only": true', output_flags.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

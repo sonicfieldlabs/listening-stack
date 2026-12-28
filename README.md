@@ -399,7 +399,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md),
 The installer source is licensed under Apache-2.0. Installed repositories,
 models, datasets, inputs, and outputs retain their own licenses and terms.
 
-D5 local integration: [memory-restore](docs/memory-restore.md). Unreleased; no automatic publication.
+D5 local integration: [memory-restore](docs/memory-restore.md) (legacy `.zip` bundles and portable `.auditum` archives). Unreleased; no automatic publication.
 
 Local development setup: [checksum-pinned offline candidate, component ownership and rollback](docs/candidate-release.md).
 Published release pins remain unchanged; uncommitted builds use a separate candidate manifest.
