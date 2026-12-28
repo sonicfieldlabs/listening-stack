@@ -22,3 +22,26 @@ The D5 evidence installs local wheel builds outside sibling checkouts and checks
 manifest negotiation, repeated import, conflicts and restore through the current
 ledger. Package runtime and synthetic evidence remain distinct from a loaded
 model, physical-device or full platform installation gate.
+
+## Auditum Record (`.auditum`) restore (`[source]` `[unit-tested]`)
+
+`restore-memory` also detects `auditum/1` archives (by `.auditum` suffix or OCF-ZIP
+`mimetype` entry `application/vnd.auditum+zip`) alongside legacy
+`earworm/listening-memories/v1` `.zip` bundles. When running with `akousma>=0.12.0`
+and `auditum>=0.2.0` (and `akousmata>=0.11.0` when installed), it verifies the
+archive fail-closed, enforces the same monotonic forgetting ledger against both
+forgotten `akousma_id`s and forgotten `genesis_id`s, and restores both
+`org.sonicfieldlabs.akousma/1` archives and plain external Tier 0 `.auditum` files
+without replacing the database or rolling back current revocations.
+
+The Auditum reader requires a transactional store with persistent pruning and
+revocation history. It checks all linked SFL logical IDs, admits canonical records
+and overlays in the same transaction, and refuses identity conflicts. Embedded
+audio needs prior host approval for the exact archive. A sender's declaration
+alone does not authorize playback or import. Spectral material also requires
+the local retention adapter and a current grant.
+
+The result reports `reused` for identical archive bytes and `updated` for an
+accepted successor with the same genesis. A stale snapshot cannot replace
+known cuts or revocations. The historical installer wheels remain pinned and
+do not provide this reader.
