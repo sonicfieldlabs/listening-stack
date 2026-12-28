@@ -424,8 +424,10 @@ def test_changed_snapshot_cannot_reverse_revocation(archive_store):
         assert store.read_auditum_bytes(first["genesis_id"]) == revoked.read_bytes()
 
 
-def test_second_restore_keeps_overlays_after_locator_quarantine(tmp_path, archive_store):
+@pytest.mark.parametrize("projection", ["full", "redacted"])
+def test_second_restore_keeps_overlays_after_locator_quarantine(tmp_path, archive_store, projection):
     import akousma
+    import auditum
 
     first_archive = tmp_path / "first.auditum"
     second_archive = tmp_path / "second.auditum"
@@ -446,8 +448,15 @@ def test_second_restore_keeps_overlays_after_locator_quarantine(tmp_path, archiv
         assert middle.effective_record(rid)["summary"] == "first view"
         amended = middle.append_overlay(rid, kind="summary_rename", payload={"summary": "second view"})
         assert amended["parent_overlay_ids"] == [first["overlay_id"]]
-        second_archive.write_bytes(middle.export_record_as_auditum(rid, include_audio=False))
+        second_archive.write_bytes(middle.export_record_as_auditum(
+            rid, include_audio=False, target_projection=projection,
+        ))
 
+    archive = auditum.load_container(second_archive)
+    assert archive.manifest["projection"] == projection
+    if projection == "redacted":
+        assert not any(path.startswith("disclosures/") for path in archive.payloads)
+        assert b"source-only.wav" not in archive.manifest_raw + b"".join(archive.payloads.values())
     destination = tmp_path / "destination"
     with akousma.AkousmataStore(destination):
         pass
