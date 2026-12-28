@@ -162,7 +162,7 @@ def test_auditum_sfl_restore_retry_and_monotonic_forgetting(tmp_path):
     # 3. Monotonic forgetting refusal after forgetting the restored akousma_id
     with akousma.AkousmataStore(target_root) as target:
         target.forget_with_receipt(rec["akousma_id"], actor="owner", reason="consent withdrawn")
-    with pytest.raises(ValueError, match="forgetting"):
+    with pytest.raises(ValueError, match="forgotten|forgetting"):
         restore(archive, target_root)
     with akousma.AkousmataStore(target_root) as target:
         assert target.get(rec["akousma_id"]) is None
@@ -221,7 +221,7 @@ def test_auditum_external_tier0_restore_retry_and_genesis_forgetting(tmp_path):
         # Forgetting the external genesis_id refuses resurrection
         with akousma.AkousmataStore(target_root) as target:
             assert target.forget_auditum(res1["genesis_id"], actor="steward", reason="purge") is not None
-        with pytest.raises(ValueError, match="forgetting"):
+        with pytest.raises(ValueError, match="forgotten|forgetting"):
             restore(archive, target_root)
         with akousma.AkousmataStore(target_root) as target:
             assert target.get_auditum(res1["genesis_id"]) is None
@@ -468,3 +468,83 @@ def test_second_restore_keeps_overlays_after_locator_quarantine(tmp_path, archiv
         assert final.get(rid) == quarantined
         assert akousma.topological_overlays(final.list_overlays(rid)) == [first, amended]
         assert final.effective_record(rid)["summary"] == "second view"
+
+
+def test_auditum_draft2_embeddings_and_subclip_relations_round_trip(tmp_path, archive_store):
+    import json
+
+    import akousma
+    import auditum
+
+    if not hasattr(auditum, "extract_embeddings"):
+        pytest.skip("Auditum v1.0-draft2 (auditum>=0.2.0) required")
+
+    space = {
+        "model": "clap-laion-htsat",
+        "revision": "a" * 40,
+        "preprocessing_sha256": "d" * 64,
+        "dimensions": 4,
+        "pooling": "mean",
+        "metric": "cosine",
+    }
+    vec = [0.5, 0.5, 0.5, 0.5]
+    archive = tmp_path / "draft2.auditum"
+    with akousma.AkousmataStore(tmp_path / "source") as source:
+        peer_id = source.put(akousma.new_akousma(audio={"asset_id": "peer"}, originating_app="oida"))
+        rec = akousma.new_akousma(
+            audio={"asset_id": "draft2_clip", "duration_seconds": 3.5},
+            originating_app="oida",
+            summary="draft2 encounter",
+            listening={
+                "oida.moss": {
+                    "created_at": "2026-12-28T00:00:00Z",
+                    "payload": {
+                        "caption": "resonant bell",
+                        "listening_mode": "focused",
+                        "apparatus": {"provider_id": "local", "model_id": "moss-v1"},
+                        "telemetry": {"status": "complete", "latency_ms": 18.0},
+                    },
+                }
+            },
+            extensions={"akousmata.app": {"embedding": {"space": space, "vector": vec}}},
+        )
+        rid = source.put(rec)
+        rel = akousma.relation("compares_with", peer_id, "matched attack window")
+        rel["source_time_range_ms"] = [200.0, 1400.0]
+        rel["target_time_range_ms"] = [0.0, 1200.0]
+        source.append_overlay(rid, kind="relation", payload={"relation": rel}, actor="algophony")
+        expected_overlays = source.list_overlays(rid)
+        source.export_record_as_auditum(rid, output_path=archive)
+
+    assert auditum.verify(archive).ok
+    source_embs = auditum.extract_embeddings(archive)
+    assert len(source_embs) == 1 and source_embs[0].space == space and list(source_embs[0].vector) == vec
+
+    res1 = restore(archive, archive_store)
+    assert res1["outcome"] == "imported"
+    assert res1["source_format"] == "auditum/1"
+    assert res1["is_sfl_akousma"] is True
+    assert restore(archive, archive_store)["outcome"] == "reused"
+
+    with akousma.AkousmataStore(archive_store) as target:
+        assert target.list_overlays(rid) == expected_overlays
+        effective_rels = target.effective_record(rid)["lineage"]["relations"]
+        assert effective_rels[0]["source_time_range_ms"] == [200.0, 1400.0]
+        assert effective_rels[0]["target_time_range_ms"] == [0.0, 1200.0]
+        restored_copy = tmp_path / "restored-copy.auditum"
+        restored_copy.write_bytes(target.read_auditum_bytes(res1["genesis_id"]))
+        restored_embs = auditum.extract_embeddings(restored_copy)
+        assert len(restored_embs) == 1
+        assert restored_embs[0].space == space and list(restored_embs[0].vector) == vec
+        container = auditum.load_container(restored_copy)
+        rel_layers = [
+            json.loads(container.payloads[p])
+            for p, e in container.manifest["entries"].items()
+            if e["role"] == "layer" and json.loads(container.payloads[p]).get("annotation_type") == "relation"
+        ]
+        assert rel_layers[0]["relations"][0]["source_time_range_ms"] == [200.0, 1400.0]
+        assert rel_layers[0]["relations"][0]["target_time_range_ms"] == [0.0, 1200.0]
+        target.forget_with_receipt(rid, actor="owner", reason="withdrawn")
+
+    with pytest.raises(ValueError, match="forgotten|forgetting"):
+        restore(archive, archive_store)
