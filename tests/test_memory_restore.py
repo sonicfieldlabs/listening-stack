@@ -6,7 +6,9 @@ import sys
 import wave
 import zipfile
 from pathlib import Path
+
 import pytest
+
 from listening_stack.memory_restore import AUDITUM_MIMETYPE, is_auditum_archive, restore
 
 AUDITUM_VECTORS_DIR = Path(__file__).resolve().parents[2] / "auditum-record" / "conformance" / "vectors"
@@ -70,7 +72,8 @@ def test_auditum_restore_explicit_error_on_legacy_store(tmp_path, monkeypatch):
 def test_bundle_upgrade_retry_and_current_revocation(tmp_path, monkeypatch, version):
     akousma = pytest.importorskip("akousma")
     bundles = pytest.importorskip("akousmata_app.bundles")
-    source_root=tmp_path/"source"; target_root=tmp_path/"current"
+    source_root = tmp_path / "source"
+    target_root = tmp_path / "current"
     monkeypatch.setenv("AKOUSMATA_PATH",str(source_root))
     with akousma.AkousmataStore(source_root) as source, akousma.AkousmataStore(target_root) as target:
         record=akousma.new_akousma(audio={"asset_id":"synthetic", "uri":"file:///unavailable/synthetic.wav"},originating_app="restore-fixture")
@@ -121,8 +124,18 @@ def test_auditum_sfl_restore_retry_and_monotonic_forgetting(tmp_path):
             summary="Restorable SFL encounter",
         )
         source.put(rec)
+        source.append_overlay(rec["akousma_id"], kind="summary_rename", payload={"summary": "Updated view"})
         archive = tmp_path / "sfl.auditum"
         source.export_record_as_auditum(rec["akousma_id"], output_path=archive)
+
+    # A local snapshot grant must be made by the receiving host for these exact bytes.
+    with pytest.raises(PermissionError, match="host-approved"):
+        restore(archive, target_root)
+    with akousma.AkousmataStore(target_root) as target:
+        assert not target.list_auditums() and target.get(rec["akousma_id"]) is None
+        target.approve_auditum_media(
+            hashlib.sha256(archive.read_bytes()).hexdigest(), audience="owner_local", local_snapshot=True,
+        )
 
     # 1. Restore into target store (preserving existing record + forgetting ledger)
     res1 = restore(archive, target_root)
@@ -136,7 +149,8 @@ def test_auditum_sfl_restore_retry_and_monotonic_forgetting(tmp_path):
 
     with akousma.AkousmataStore(target_root) as target:
         assert target.get(existing["akousma_id"]) is not None
-        assert target.get(rec["akousma_id"]) is not None
+        assert target.get(rec["akousma_id"])["summary"] == "Restorable SFL encounter"
+        assert target.effective_record(rec["akousma_id"])["summary"] == "Updated view"
         assert target.get_auditum(res1["genesis_id"]) is not None
         assert prior_ledger_ids <= {r["receipt_id"] for r in target.forgetting_receipts()}
 
@@ -243,3 +257,168 @@ def test_auditum_restore_fallback_without_akousmata_app_auditum_io(tmp_path, mon
     assert res["outcome"] == "imported"
     assert res["import_receipt"]["contract"] == "akousma/auditum-store-import/v1"
     assert res["current_ledger_preserved"] is True
+
+
+def test_detection_never_reads_central_directory(tmp_path, monkeypatch):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as archive:
+        archive.writestr("mimetype", AUDITUM_MIMETYPE)
+    header = buf.getvalue()[:65]
+    monkeypatch.setattr(zipfile, "ZipFile", lambda *a, **k: pytest.fail("unexpected ZIP parsing"))
+    path = tmp_path / "renamed.zip"
+    assert is_auditum_archive(path, header)
+    assert not is_auditum_archive(path, header[:64])
+    for offset in (8, 18, 22, 26, 28, 30, 38):
+        changed = bytearray(header)
+        changed[offset] ^= 1
+        assert not is_auditum_archive(path, bytes(changed))
+
+
+@pytest.fixture(params=["navigator", "direct"])
+def archive_store(request, tmp_path, monkeypatch):
+    akousma = pytest.importorskip("akousma")
+    if not hasattr(akousma.AkousmataStore, "verified_auditum"):
+        pytest.skip("Transactional Auditum support required")
+    if request.param == "direct":
+        monkeypatch.setitem(sys.modules, "akousmata_app.auditum_io", None)
+    else:
+        pytest.importorskip("akousmata_app.auditum_io")
+    root = tmp_path / "current"
+    with akousma.AkousmataStore(root):
+        pass
+    return root
+
+
+@pytest.mark.parametrize("version", ["1.8.0", "1.9.0"])
+def test_admission_failure_rolls_back_everything(tmp_path, archive_store, version):
+    import akousma
+    from akousma.auditum_bridge import akousma_to_auditum
+
+    rec = akousma.new_akousma(audio={"asset_id": "unadapted"}, originating_app="oida")
+    rec["schema_version"] = version
+    path = tmp_path / "unadapted.auditum"
+    path.write_bytes(akousma_to_auditum(rec))
+    with pytest.raises(ValueError, match="adapter"):
+        restore(path, archive_store)
+    with akousma.AkousmataStore(archive_store) as store:
+        assert store.get(rec["akousma_id"]) is None
+        assert not store.list_auditums() and not store.change_sequence()
+        assert not list(store.auditum_dir.rglob("*.auditum"))
+
+
+def test_identity_conflict_and_overlay_restore(tmp_path, archive_store):
+    import akousma
+
+    path = tmp_path / "renamed.zip"
+    with akousma.AkousmataStore(tmp_path / "source") as source:
+        rec = akousma.new_akousma(audio={"asset_id": "source"}, originating_app="oida", summary="base")
+        rid = source.put(rec)
+        source.append_overlay(rid, kind="summary_rename", payload={"summary": "effective"})
+        path.write_bytes(source.export_record_as_auditum(rid))
+        overlays = source.list_overlays(rid)
+    assert restore(path, archive_store)["outcome"] == "imported"
+    assert restore(path, archive_store)["outcome"] == "reused"
+    with akousma.AkousmataStore(archive_store) as store:
+        assert store.get(rid)["summary"] == "base"
+        assert store.effective_record(rid)["summary"] == "effective"
+        assert store.list_overlays(rid) == overlays
+    from akousma.auditum_bridge import akousma_to_auditum
+
+    path.write_bytes(akousma_to_auditum(dict(rec, summary="different")))
+    with pytest.raises(ValueError, match="identity conflict"):
+        restore(path, archive_store)
+    with akousma.AkousmataStore(archive_store) as store:
+        assert len(store.list_auditums()) == 1
+        assert store.get(rid)["summary"] == "base" and store.list_overlays(rid) == overlays
+
+
+def test_post_import_failure_rolls_back_staged_objects(tmp_path, archive_store, monkeypatch):
+    import akousma
+    from akousma.auditum_bridge import akousma_to_auditum
+
+    record = akousma.new_akousma(audio={"asset_id": "one"}, originating_app="oida")
+    path = tmp_path / "one.auditum"
+    path.write_bytes(akousma_to_auditum(record))
+    original = akousma.AkousmataStore.forgetting_receipts
+
+    def fail_after_admission(store):
+        assert store.conn.in_transaction
+        if store.get(record["akousma_id"]):
+            raise RuntimeError("ledger read failed")
+        return original(store)
+
+    monkeypatch.setattr(akousma.AkousmataStore, "forgetting_receipts", fail_after_admission)
+    with pytest.raises(RuntimeError, match="ledger read failed"):
+        restore(path, archive_store)
+    with akousma.AkousmataStore(archive_store) as store:
+        assert not store.get(record["akousma_id"]) and not store.list_auditums()
+        assert not store.change_sequence() and not list(store.auditum_dir.rglob("*.auditum"))
+
+
+def test_secondary_logical_id_and_invalid_archive_refused(tmp_path, archive_store):
+    import akousma
+    import auditum
+
+    path = tmp_path / "external.auditum"
+    path.write_bytes(b"not a zip")
+    with pytest.raises(ValueError):
+        restore(path, archive_store)
+    with akousma.AkousmataStore(archive_store) as store:
+        rid = store.put(akousma.new_akousma(audio={"asset_id": "alias"}, originating_app="oida"))
+        store.forget(rid)
+    directory = tmp_path / "external"
+    auditum.init_bundle(directory, subject="linked", logical_ids=["urn:sfl:akousma:other", "urn:sfl:akousma:" + rid])
+    auditum.pack(directory, path, overwrite=True)
+    with pytest.raises(ValueError, match="forgotten|forgetting"):
+        restore(path, archive_store)
+    with akousma.AkousmataStore(archive_store) as store:
+        assert store.forgotten(rid) and not store.list_auditums()
+
+
+def test_approved_cut_survives_successor_and_rejects_earlier_snapshot(tmp_path, archive_store):
+    import akousma
+    import auditum
+
+    directory = tmp_path / "encounter"
+    _, _, gid = auditum.init_bundle(directory, subject="memory", created_at="2025-01-01T00:00:00Z")
+    observation = {
+        "kind": "observation", "listener": {"type": "human", "id": "observer"},
+        "time_basis": "unanchored", "tiers": [],
+    }
+    layer, _ = auditum.append_layer(directory, observation, created_at="2025-01-01T00:01:00Z")
+    stale = tmp_path / "old.auditum"
+    auditum.pack(directory, stale)
+    tombstone, _ = auditum.forget_items(
+        directory, pruned_layer_ids=[layer], authority="owner", reason="withdrawn",
+        created_at="2025-01-01T00:02:00Z",
+    )
+    cut = tmp_path / "cut.auditum"
+    auditum.pack(directory, cut)
+    with akousma.AkousmataStore(archive_store) as store:
+        store.put_auditum(cut, approved_pruning=[(gid, tombstone, "encounter")])
+    assert restore(cut, archive_store)["outcome"] == "reused"
+    auditum.append_layer(directory, observation, created_at="2025-01-01T00:03:00Z")
+    successor = tmp_path / "successor.auditum"
+    auditum.pack(directory, successor)
+    assert restore(successor, archive_store)["outcome"] == "updated"
+    with pytest.raises(ValueError):
+        restore(stale, archive_store)
+    with akousma.AkousmataStore(archive_store) as store:
+        assert layer in store._auditum_tombstone_registry()[gid]["pruned_layer_ids"]
+        assert store.read_auditum_bytes(gid) == successor.read_bytes()
+
+
+@pytest.mark.skipif(not AUDITUM_VECTORS_DIR.is_dir(), reason="Conformance vectors unavailable")
+def test_changed_snapshot_cannot_reverse_revocation(archive_store):
+    import akousma
+
+    grant, revoked = [next(AUDITUM_VECTORS_DIR.glob(f"pos-{key}-*")) for key in ("13", "14")]
+    first = restore(grant, archive_store)
+    second = restore(revoked, archive_store)
+    assert first["genesis_id"] == second["genesis_id"]
+    assert first["outcome"] == "imported" and second["outcome"] == "updated"
+    assert restore(revoked, archive_store)["outcome"] == "reused"
+    with pytest.raises(ValueError, match="Stale"):
+        restore(grant, archive_store)
+    with akousma.AkousmataStore(archive_store) as store:
+        assert store.read_auditum_bytes(first["genesis_id"]) == revoked.read_bytes()

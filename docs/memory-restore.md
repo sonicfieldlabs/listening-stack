@@ -33,3 +33,15 @@ archive fail-closed, enforces the same monotonic forgetting ledger against both
 forgotten `akousma_id`s and forgotten `genesis_id`s, and restores both
 `org.sonicfieldlabs.akousma/1` archives and plain external Tier 0 `.auditum` files
 without replacing the database or rolling back current revocations.
+
+The Auditum reader requires a transactional store with persistent pruning and
+revocation history. It checks all linked SFL logical IDs, admits canonical records
+and overlays in the same transaction, and refuses identity conflicts. Embedded
+audio needs prior host approval for the exact archive. A sender's declaration
+alone does not authorize playback or import. Spectral material also requires
+the local retention adapter and a current grant.
+
+The result reports `reused` for identical archive bytes and `updated` for an
+accepted successor with the same genesis. A stale snapshot cannot replace
+known cuts or revocations. The historical installer wheels remain pinned and
+do not provide this reader.

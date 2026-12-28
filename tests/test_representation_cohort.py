@@ -1,9 +1,9 @@
 """The installed inscription cohort, with no model or acoustic event implied."""
-from pathlib import Path
 import hashlib
 import json
 import os
 import struct
+from pathlib import Path
 
 import pytest
 
@@ -17,6 +17,10 @@ def test_installed_diagnostic_names_software_support_without_activation(tmp_path
     expected = {"akousma": "0.11.2", "akousmata": "0.10.3", "akouo-contract": "0.13.2"}
     if os.environ.get("LISTENING_STACK_TEST_PROFILE") == "integrated":
         expected = SHARED
+    elif os.environ.get("LISTENING_STACK_TEST_PROFILE") == "auditum":
+        # Opt-in source tests with the transactional archive reader. The default
+        # owner-test environment must still match the historical installer pins.
+        expected = {"akousma": "0.12.0", "akousmata": "0.11.0", "akouo-contract": "0.13.2"}
     assert report["owners"] == {"sonicfield-oida": "0.20.0", **expected}
     assert set(report["execution"]["conventions"]) == {"text", "data", "morse", "notation", "glyphs", "code", "midi"}
     assert report["execution"]["output_forms"] == ["text"]
@@ -25,7 +29,7 @@ def test_installed_diagnostic_names_software_support_without_activation(tmp_path
     assert report["execution"]["adoption_default"] == "none"
     assert report["provider_availability"] == "not_probed"
     assert report["model_execution"] == report["owner_activation"] == "not_requested"
-    assert set(p["id"] for p in report["lifecycle"]["presets"]) == {"minimal","research","phantom-acoustics","covenant","swarm"}
+    assert {p["id"] for p in report["lifecycle"]["presets"]} == {"minimal","research","phantom-acoustics","covenant","swarm"}
     assert all(p["adoption"] == "not_adopted" for p in report["lifecycle"]["presets"])
     assert list(tmp_path.iterdir()) == []
 
@@ -37,8 +41,8 @@ def test_installed_diagnostic_names_software_support_without_activation(tmp_path
     ("midi", b"MThd" + struct.pack(">IHHH", 6, 0, 1, 480) + b"MTrk" + struct.pack(">I", 4) + b"\x00\xff\x2f\x00"),
 ])
 def test_each_installed_convention_keeps_its_exact_original(form, material):
-    from oida.representation_inputs import representation
     from akousma.representations import representation_errors
+    from oida.representation_inputs import representation
     rep = representation(material, form=form, terms_ref="fixture:local-use")
     assert representation_errors(rep) == []
     assert rep["artifact"]["sha256"] == hashlib.sha256(material).hexdigest()
