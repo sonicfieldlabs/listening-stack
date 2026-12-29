@@ -68,6 +68,20 @@ def test_auditum_restore_explicit_error_on_legacy_store(tmp_path, monkeypatch):
         restore(archive, store_dir)
 
 
+def test_legacy_zip_refuses_auditum_only_restore_flags(tmp_path):
+    store_dir = tmp_path / "current"
+    store_dir.mkdir()
+    (store_dir / "index.sqlite").write_bytes(b"")
+    legacy = tmp_path / "legacy.zip"
+    with zipfile.ZipFile(legacy, "w") as zf:
+        zf.writestr("manifest.json", b"{}")
+
+    with pytest.raises(ValueError, match="archive_only"):
+        restore(legacy, store_dir, archive_only=True)
+    with pytest.raises(ValueError, match="verify_signatures"):
+        restore(legacy, store_dir, verify_signatures=True)
+
+
 @pytest.mark.parametrize("version", ["1.7.0", "1.8.0"])
 def test_bundle_upgrade_retry_and_current_revocation(tmp_path, monkeypatch, version):
     akousma = pytest.importorskip("akousma")
@@ -548,3 +562,301 @@ def test_auditum_draft2_embeddings_and_subclip_relations_round_trip(tmp_path, ar
 
     with pytest.raises(ValueError, match="forgotten|forgetting"):
         restore(archive, archive_store)
+
+
+def test_redacted_sfl_auditum_with_stripped_disclosures_restores_archive_only(tmp_path, archive_store):
+    import akousma
+    import auditum
+
+    redacted_archive = tmp_path / "redacted-with-location.auditum"
+    with akousma.AkousmataStore(tmp_path / "source") as source:
+        wav = _make_wav_bytes()
+        uri = source.put_audio(wav, ext="wav")
+        rec = akousma.new_akousma(
+            audio={
+                "asset_id": "loc_audio_1",
+                "uri": uri,
+                "content_hash": "sha256:" + hashlib.sha256(wav).hexdigest(),
+                "duration_seconds": 0.01,
+            },
+            originating_app="oida",
+            summary="redacted field recording",
+            location={"lat": 6.2442, "lon": -75.5812, "label": "private-valley", "source": "gps"},
+        )
+        rec["provenance"]["consent_status"] = "owned"
+        rid = source.put(rec)
+        source.export_record_as_auditum(
+            rid,
+            output_path=redacted_archive,
+            target_projection="redacted",
+            include_audio=False,
+        )
+
+    container = auditum.load_container(redacted_archive)
+    assert container.manifest["projection"] == "redacted"
+    assert not any(p.startswith("disclosures/") for p in container.payloads)
+    assert b"private-valley" not in container.manifest_raw + b"".join(container.payloads.values())
+
+    # Restores gracefully in archive-only mode instead of crashing on legacy digest mismatch.
+    res1 = restore(redacted_archive, archive_store)
+    assert res1["contract"] == "listening-stack/memory-restore/v1"
+    assert res1["source_format"] == "auditum/1"
+    assert res1["is_sfl_akousma"] is True
+    assert res1["akousma_id"] == rid
+    assert res1["projection"] == "redacted"
+    assert res1["archive_only"] is True
+    assert res1["outcome"] == "imported"
+    assert res1["current_ledger_preserved"] is True
+    assert res1["database_replaced"] is False
+
+    with akousma.AkousmataStore(archive_store) as target:
+        assert target.get_auditum(res1["genesis_id"]) is not None
+        assert target.get(rid) is None
+
+    # Retry is idempotent and preserves archive_only metadata.
+    res2 = restore(redacted_archive, archive_store)
+    assert res2["outcome"] == "reused"
+    assert res2["projection"] == "redacted"
+    assert res2["archive_only"] is True
+    assert res2["current_ledger_sha256"] == res1["current_ledger_sha256"]
+
+    # Monotonic forgetting non-resurrection is still enforced.
+    with akousma.AkousmataStore(archive_store) as target:
+        assert target.forget_auditum(res1["genesis_id"], actor="owner", reason="withdrawn") is not None
+    with pytest.raises(ValueError, match="forgotten|forgetting"):
+        restore(redacted_archive, archive_store)
+    with akousma.AkousmataStore(archive_store) as target:
+        assert target.get_auditum(res1["genesis_id"]) is None
+        assert target.forgotten(res1["genesis_id"]) is not None
+
+
+def test_explicit_archive_only_flag_on_full_sfl_auditum_and_forgetting(tmp_path, archive_store):
+    import akousma
+
+    full_archive = tmp_path / "full-sfl.auditum"
+    with akousma.AkousmataStore(tmp_path / "source") as source:
+        rec = akousma.new_akousma(
+            audio={"asset_id": "full_only_1", "duration_seconds": 1.5},
+            originating_app="oida",
+            summary="full sfl record",
+        )
+        rid = source.put(rec)
+        source.export_record_as_auditum(rid, output_path=full_archive, include_audio=False)
+
+    res1 = restore(full_archive, archive_store, archive_only=True)
+    assert res1["source_format"] == "auditum/1"
+    assert res1["is_sfl_akousma"] is True
+    assert res1["akousma_id"] == rid
+    assert res1["projection"] == "full"
+    assert res1["archive_only"] is True
+    assert res1["outcome"] == "imported"
+
+    with akousma.AkousmataStore(archive_store) as target:
+        assert target.get_auditum(res1["genesis_id"]) is not None
+        assert target.get(rid) is None
+        # Forgetting the akousma_id refuses resurrection even with archive_only=True.
+        target.forget_with_receipt(rid, actor="owner", reason="never resurrect")
+
+    with pytest.raises(ValueError, match="forgotten|forgetting"):
+        restore(full_archive, archive_store, archive_only=True)
+
+
+def test_tampered_full_and_forged_redacted_archives_fail_closed(tmp_path, archive_store):
+    import json
+
+    import akousma
+    import auditum
+
+    rec = akousma.new_akousma(
+        audio={"asset_id": "tamper_1", "duration_seconds": 1.0},
+        originating_app="oida",
+        summary="integrity check",
+    )
+    with akousma.AkousmataStore(tmp_path / "source") as source:
+        rid = source.put(rec)
+        full_path = tmp_path / "full-valid.auditum"
+        source.export_record_as_auditum(rid, output_path=full_path, include_audio=False)
+
+    # 1. Corrupting a byte in a full archive fails closed.
+    raw = bytearray(full_path.read_bytes())
+    raw[-10] ^= 0xFF
+    corrupted = tmp_path / "full-corrupted.auditum"
+    corrupted.write_bytes(bytes(raw))
+    with pytest.raises(ValueError):
+        restore(corrupted, archive_store)
+
+    # 2. Forging legacy_source_sha256 inside an otherwise structurally valid full
+    #    OR disclosure-free redacted archive fails closed (both default and archive_only).
+    for proj in ("full", "redacted"):
+        unpacked = tmp_path / f"forged-{proj}.auditum.d"
+        auditum.unpack(full_path, unpacked)
+        manifest_path = unpacked / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        gid = manifest["genesis_id"]
+        old_layer_path = unpacked / "layers" / "sha256" / f"{gid.removeprefix('sha256:')}.json"
+        layer = json.loads(old_layer_path.read_text(encoding="utf-8"))
+        layer["ext"]["org.sonicfieldlabs.akousma/1"]["legacy_source_sha256"] = "0" * 64
+        forged_dir = tmp_path / f"rebuilt-{proj}.auditum.d"
+        auditum.init_bundle(
+            forged_dir,
+            subject=layer["subject"],
+            created_at=layer["created_at"],
+            projection="full",
+            profiles=manifest["profiles"],
+            logical_ids=manifest["logical_ids"],
+            media_entries=manifest["media"],
+            ext=layer["ext"],
+            include_markdown=False,
+        )
+        pack_dir = forged_dir
+        if proj == "redacted":
+            pack_dir = tmp_path / "rebuilt-redacted-projected.auditum.d"
+            auditum.project(
+                forged_dir,
+                pack_dir,
+                target_projection="redacted",
+                authority="test",
+                context={
+                    "destination_audience": "public",
+                    "evaluation_time": layer["created_at"],
+                    "public_fields_reviewed": True,
+                    "reviewed_profiles": ["org.sonicfieldlabs.akousma/1"],
+                },
+                created_at=layer["created_at"],
+                include_markdown=False,
+            )
+        forged_path = tmp_path / f"forged-{proj}.auditum"
+        auditum.pack(pack_dir, forged_path)
+        with pytest.raises(ValueError, match="Legacy digest mismatch"):
+            restore(forged_path, archive_store)
+        with pytest.raises(ValueError, match="Legacy digest mismatch"):
+            restore(forged_path, archive_store, archive_only=True)
+
+    # 3. Verified redacted archive carrying an unmatched profile disclosure_binding
+    #    with an empty projection_receipt and incorrect legacy_source_sha256 MUST fail closed.
+    unpacked_ub = tmp_path / "unmatched-binding-src.auditum.d"
+    auditum.unpack(full_path, unpacked_ub)
+    ub_manifest = json.loads((unpacked_ub / "manifest.json").read_text(encoding="utf-8"))
+    ub_gid = ub_manifest["genesis_id"]
+    ub_layer = json.loads(
+        (unpacked_ub / "layers" / "sha256" / f"{ub_gid.removeprefix('sha256:')}.json").read_text(encoding="utf-8")
+    )
+    ub_ext = ub_layer["ext"]
+    ub_ext["org.sonicfieldlabs.akousma/1"]["legacy_source_sha256"] = "0" * 64
+    ub_ext["org.sonicfieldlabs.akousma/1"]["disclosure_bindings"] = [
+        {
+            "disclosure_id": "sha256:" + "a" * 64,
+            "category": "location",
+            "audience": "owner_local",
+            "target_field": "location",
+        }
+    ]
+    ub_dir = tmp_path / "unmatched-binding.auditum.d"
+    auditum.init_bundle(
+        ub_dir,
+        subject=ub_layer["subject"],
+        created_at=ub_layer["created_at"],
+        projection="full",
+        profiles=ub_manifest["profiles"],
+        logical_ids=ub_manifest["logical_ids"],
+        media_entries=ub_manifest["media"],
+        ext=ub_ext,
+        include_markdown=False,
+    )
+    ub_proj_dir = tmp_path / "unmatched-binding-redacted.auditum.d"
+    auditum.project(
+        ub_dir,
+        ub_proj_dir,
+        target_projection="redacted",
+        authority="test",
+        context={
+            "destination_audience": "public",
+            "evaluation_time": ub_layer["created_at"],
+            "public_fields_reviewed": True,
+            "reviewed_profiles": ["org.sonicfieldlabs.akousma/1"],
+        },
+        created_at=ub_layer["created_at"],
+        include_markdown=False,
+    )
+    ub_path = tmp_path / "unmatched-binding-redacted.auditum"
+    auditum.pack(ub_proj_dir, ub_path)
+    assert auditum.verify(ub_path).ok
+    from akousma.auditum_bridge import auditum_summary_for_index
+
+    assert auditum_summary_for_index(ub_path)["is_sfl_akousma"] is True
+    ub_container = auditum.load_container(ub_path)
+    ub_receipts = [
+        json.loads(raw.decode("utf-8"))
+        for p, raw in ub_container.payloads.items()
+        if p.startswith("layers/sha256/") and json.loads(raw.decode("utf-8")).get("subtype") == "projection_receipt"
+    ]
+    assert ub_receipts and ub_receipts[0]["stripped_disclosure_ids"] == []
+    assert not ub_receipts[0].get("stripped_feature_sha256")
+    with pytest.raises(ValueError, match="Legacy digest mismatch"):
+        restore(ub_path, archive_store)
+    with pytest.raises(ValueError, match="Legacy digest mismatch"):
+        restore(ub_path, archive_store, archive_only=True)
+
+    with akousma.AkousmataStore(archive_store) as target:
+        assert not target.list_auditums()
+        assert target.get(rid) is None
+
+
+def test_verify_signatures_flag_verifies_valid_and_rejects_tampered(tmp_path, archive_store):
+    import json
+
+    import auditum
+
+    priv, _pub = auditum.generate_ed25519_keypair()
+    bundle_dir = tmp_path / "signed.auditum.d"
+    auditum.init_bundle(
+        bundle_dir,
+        subject="signed external encounter",
+        created_at="2026-12-28T00:00:00Z",
+        projection="absent",
+        profiles=[],
+        include_markdown=False,
+    )
+    auditum.append_layer(
+        bundle_dir,
+        {
+            "kind": "observation",
+            "listener": {"type": "human", "id": "observer"},
+            "time_basis": "unanchored",
+            "tiers": [],
+        },
+        created_at="2026-12-28T00:01:00Z",
+        signing_private_key=priv,
+        signer_label="steward",
+    )
+    signed_path = tmp_path / "signed.auditum"
+    auditum.pack(bundle_dir, signed_path, verify_signatures=True)
+
+    res = restore(signed_path, archive_store, verify_signatures=True)
+    assert res["outcome"] == "imported"
+    assert res["projection"] == "absent"
+    assert res["import_receipt"]["signatures_verified"]
+
+    # Tamper a signature payload and repack: verify_signatures=True MUST fail closed.
+    bad_dir = tmp_path / "bad-sig.auditum.d"
+    auditum.unpack(signed_path, bad_dir)
+    sig_files = sorted((bad_dir / "signatures").glob("*.sig.json"))
+    assert sig_files
+    sig_file = sig_files[0]
+    sig_obj = json.loads(sig_file.read_text(encoding="utf-8"))
+    raw_sig = bytearray(sig_obj["signature"].encode("ascii"))
+    raw_sig[0] = ord("B") if raw_sig[0] == ord("A") else ord("A")
+    sig_obj["signature"] = raw_sig.decode("ascii")
+    bad_sig_bytes = auditum.jcs.canonicalize_bytes(sig_obj)
+    sig_file.write_bytes(bad_sig_bytes)
+    sig_rel = sig_file.relative_to(bad_dir).as_posix()
+    manifest_path = bad_dir / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["entries"][sig_rel]["sha256"] = hashlib.sha256(bad_sig_bytes).hexdigest()
+    manifest["entries"][sig_rel]["bytes"] = len(bad_sig_bytes)
+    manifest_path.write_bytes(auditum.jcs.canonicalize_bytes(manifest))
+    bad_path = tmp_path / "bad-sig.auditum"
+    auditum.pack(bad_dir, bad_path, verify_signatures=False)
+
+    with pytest.raises(ValueError, match="signature|Signature|INVALID"):
+        restore(bad_path, archive_store, verify_signatures=True)
