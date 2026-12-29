@@ -686,7 +686,7 @@ def test_tampered_full_and_forged_redacted_archives_fail_closed(tmp_path, archiv
         restore(corrupted, archive_store)
 
     # 2. Forging legacy_source_sha256 inside an otherwise structurally valid full
-    #    OR disclosure-free redacted archive fails closed (no fallback).
+    #    OR disclosure-free redacted archive fails closed (both default and archive_only).
     for proj in ("full", "redacted"):
         unpacked = tmp_path / f"forged-{proj}.auditum.d"
         auditum.unpack(full_path, unpacked)
@@ -729,6 +729,73 @@ def test_tampered_full_and_forged_redacted_archives_fail_closed(tmp_path, archiv
         auditum.pack(pack_dir, forged_path)
         with pytest.raises(ValueError, match="Legacy digest mismatch"):
             restore(forged_path, archive_store)
+        with pytest.raises(ValueError, match="Legacy digest mismatch"):
+            restore(forged_path, archive_store, archive_only=True)
+
+    # 3. Verified redacted archive carrying an unmatched profile disclosure_binding
+    #    with an empty projection_receipt and incorrect legacy_source_sha256 MUST fail closed.
+    unpacked_ub = tmp_path / "unmatched-binding-src.auditum.d"
+    auditum.unpack(full_path, unpacked_ub)
+    ub_manifest = json.loads((unpacked_ub / "manifest.json").read_text(encoding="utf-8"))
+    ub_gid = ub_manifest["genesis_id"]
+    ub_layer = json.loads(
+        (unpacked_ub / "layers" / "sha256" / f"{ub_gid.removeprefix('sha256:')}.json").read_text(encoding="utf-8")
+    )
+    ub_ext = ub_layer["ext"]
+    ub_ext["org.sonicfieldlabs.akousma/1"]["legacy_source_sha256"] = "0" * 64
+    ub_ext["org.sonicfieldlabs.akousma/1"]["disclosure_bindings"] = [
+        {
+            "disclosure_id": "sha256:" + "a" * 64,
+            "category": "location",
+            "audience": "owner_local",
+            "target_field": "location",
+        }
+    ]
+    ub_dir = tmp_path / "unmatched-binding.auditum.d"
+    auditum.init_bundle(
+        ub_dir,
+        subject=ub_layer["subject"],
+        created_at=ub_layer["created_at"],
+        projection="full",
+        profiles=ub_manifest["profiles"],
+        logical_ids=ub_manifest["logical_ids"],
+        media_entries=ub_manifest["media"],
+        ext=ub_ext,
+        include_markdown=False,
+    )
+    ub_proj_dir = tmp_path / "unmatched-binding-redacted.auditum.d"
+    auditum.project(
+        ub_dir,
+        ub_proj_dir,
+        target_projection="redacted",
+        authority="test",
+        context={
+            "destination_audience": "public",
+            "evaluation_time": ub_layer["created_at"],
+            "public_fields_reviewed": True,
+            "reviewed_profiles": ["org.sonicfieldlabs.akousma/1"],
+        },
+        created_at=ub_layer["created_at"],
+        include_markdown=False,
+    )
+    ub_path = tmp_path / "unmatched-binding-redacted.auditum"
+    auditum.pack(ub_proj_dir, ub_path)
+    assert auditum.verify(ub_path).ok
+    from akousma.auditum_bridge import auditum_summary_for_index
+
+    assert auditum_summary_for_index(ub_path)["is_sfl_akousma"] is True
+    ub_container = auditum.load_container(ub_path)
+    ub_receipts = [
+        json.loads(raw.decode("utf-8"))
+        for p, raw in ub_container.payloads.items()
+        if p.startswith("layers/sha256/") and json.loads(raw.decode("utf-8")).get("subtype") == "projection_receipt"
+    ]
+    assert ub_receipts and ub_receipts[0]["stripped_disclosure_ids"] == []
+    assert not ub_receipts[0].get("stripped_feature_sha256")
+    with pytest.raises(ValueError, match="Legacy digest mismatch"):
+        restore(ub_path, archive_store)
+    with pytest.raises(ValueError, match="Legacy digest mismatch"):
+        restore(ub_path, archive_store, archive_only=True)
 
     with akousma.AkousmataStore(archive_store) as target:
         assert not target.list_auditums()

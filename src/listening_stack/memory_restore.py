@@ -45,9 +45,9 @@ def _ledger_sha256(receipts: list[dict[str, Any]]) -> str:
     ).hexdigest()
 
 
-def _has_stripped_projection_fields(payload: bytes, genesis_id: str) -> bool:
-    """Return True when a verified non-full SFL archive omits bound disclosures or features."""
-    from akousma.auditum_bridge import ARCHIVE_LIMITS, AUDITUM_AKOUSMA_PROFILE_ID
+def _has_stripped_projection_fields(payload: bytes) -> bool:
+    """Return True only when a governance projection_receipt declares stripped disclosures or features."""
+    from akousma.auditum_bridge import _LAYER_PATH_RE, _SHA256_HEX_RE, ARCHIVE_LIMITS
     from auditum.container import load_container
 
     with tempfile.TemporaryDirectory(prefix="listening-stack-auditum-") as tmp_dir:
@@ -55,30 +55,32 @@ def _has_stripped_projection_fields(payload: bytes, genesis_id: str) -> bool:
         tmp_path.write_bytes(payload)
         container = load_container(tmp_path, limits=ARCHIVE_LIMITS)
 
-    genesis_hex = genesis_id.removeprefix("sha256:")
-    genesis_raw = container.payloads.get(f"layers/sha256/{genesis_hex}.json")
-    if genesis_raw is None:
-        return False
-    genesis_layer = json.loads(genesis_raw.decode("utf-8"))
-    profile = (genesis_layer.get("ext") or {}).get(AUDITUM_AKOUSMA_PROFILE_ID)
-    if not isinstance(profile, dict):
-        return False
-
-    for binding in profile.get("disclosure_bindings") or []:
-        if not isinstance(binding, dict):
+    for rel_path, raw in container.payloads.items():
+        if not _LAYER_PATH_RE.match(rel_path):
             continue
-        did = binding.get("disclosure_id")
-        if isinstance(did, str) and did.startswith("sha256:"):
-            disc_path = f"disclosures/sha256/{did.removeprefix('sha256:')}.json"
-            if disc_path not in container.payloads:
+        layer = json.loads(raw.decode("utf-8"))
+        if (
+            isinstance(layer, dict)
+            and layer.get("kind") == "governance"
+            and layer.get("subtype") == "projection_receipt"
+        ):
+            stripped_discs = layer.get("stripped_disclosure_ids")
+            if isinstance(stripped_discs, list) and any(
+                isinstance(did, str)
+                and did.startswith("sha256:")
+                and _SHA256_HEX_RE.fullmatch(did.removeprefix("sha256:"))
+                and f"disclosures/sha256/{did.removeprefix('sha256:')}.json" not in container.payloads
+                for did in stripped_discs
+            ):
                 return True
-
-    for feature in profile.get("offloaded_features") or []:
-        if not isinstance(feature, dict):
-            continue
-        fpath = feature.get("path")
-        if isinstance(fpath, str) and fpath not in container.payloads:
-            return True
+            stripped_feats = layer.get("stripped_feature_sha256")
+            if isinstance(stripped_feats, list) and any(
+                isinstance(fsha, str)
+                and _SHA256_HEX_RE.fullmatch(fsha)
+                and not any(p.startswith(f"features/sha256/{fsha}.") for p in container.payloads)
+                for fsha in stripped_feats
+            ):
+                return True
 
     return False
 
@@ -162,6 +164,21 @@ def _restore_auditum(
             }
 
         if archive_only:
+            # Even under explicit --archive-only, verify legacy digest integrity for
+            # SFL archives that are full or carry no stripped disclosures/features in
+            # a governance projection_receipt.
+            if is_sfl_akousma and (
+                projection not in _STRIPPED_PROJECTIONS
+                or not _has_stripped_projection_fields(payload)
+            ):
+                from akousma.auditum_bridge import auditum_to_akousma
+
+                auditum_to_akousma(
+                    payload,
+                    verify_signatures=verify_signatures,
+                    verify_legacy_digest=True,
+                    registry=store._auditum_tombstone_registry(),
+                )
             receipt = _run_import(import_akousma=False)
             effective_archive_only = True
         else:
@@ -172,12 +189,13 @@ def _restore_auditum(
                 # Non-full projections (redacted/thin/absent) legitimately strip
                 # owner_local disclosures or unapproved offloaded features, so
                 # canonical legacy-digest reconstruction cannot succeed. Fail
-                # closed on full archives or any archive without stripped fields.
+                # closed on full archives or any archive without stripped fields
+                # recorded in a governance projection_receipt.
                 if (
                     is_sfl_akousma
                     and projection in _STRIPPED_PROJECTIONS
                     and "Legacy digest mismatch" in str(exc)
-                    and _has_stripped_projection_fields(payload, genesis_id)
+                    and _has_stripped_projection_fields(payload)
                 ):
                     receipt = _run_import(import_akousma=False)
                     effective_archive_only = True
